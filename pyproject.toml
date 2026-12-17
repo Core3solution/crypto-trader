@@ -1,0 +1,12 @@
+[project]
+name = "crypto-trader"
+version = "0.1.0"
+description = "Automação de trade cripto e meme coins, simulação primeiro"
+requires-python = ">=3.11"
+dependencies = ["ccxt>=4.4", "pandas>=2.2", "numpy>=1.26"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

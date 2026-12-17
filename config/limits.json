@@ -1,0 +1,39 @@
+{
+  "_doc": "Limites de risco para o capital de teste. Valores em BRL; o código converte para USDT pela cotação do momento. Explicação de cada campo em docs/RISCO_E_MONITORAMENTO.md.",
+  "capital_brl": 500,
+  "mode": "demo",
+
+  "risk_per_trade_pct": {"major": 1.0, "meme": 0.5},
+  "max_position_pct": {"major": 30.0, "meme": 10.0},
+  "min_cash_reserve_pct": 40.0,
+  "max_open_positions": 3,
+  "max_open_meme_positions": 1,
+  "max_trades_per_day": 5,
+
+  "daily_loss_limit_pct": 3.0,
+  "weekly_loss_limit_pct": 6.0,
+  "max_drawdown_pct": 15.0,
+  "max_consecutive_losses": 3,
+  "pause_after_consecutive_losses_hours": 12,
+
+  "min_reward_risk": 1.5,
+  "max_spread_pct": 0.3,
+  "min_volume_24h_usd": {"major": 5000000, "meme": 1000000},
+  "min_order_usdt": 5.0,
+
+  "fees": {"taker_pct": 0.1, "maker_pct": 0.1},
+  "assumed_slippage_pct": {"major": 0.05, "meme": 0.5},
+
+  "dex_meme_filters": {
+    "min_liquidity_usd": 100000,
+    "min_pair_age_hours": 24,
+    "require_mint_authority_revoked": true,
+    "require_freeze_authority_revoked": true,
+    "max_top10_holders_pct": 30.0
+  },
+
+  "allow_leverage": false,
+  "allow_short": false,
+  "allow_futures": false,
+  "allow_withdrawals": false
+}
