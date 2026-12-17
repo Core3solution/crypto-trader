@@ -42,8 +42,8 @@ class FomoTrade:
     opened: datetime
     updated: datetime
     closed: datetime | None
-    open_usd: float          # soma em USD das compras (sumSwapOpen)
-    closed_usd: float        # soma em USD das vendas (sumSwapClosed)
+    open_tokens: float       # tokens comprados por swap (sumSwapOpen; não é USD)
+    closed_tokens: float     # tokens vendidos por swap (sumSwapClosed)
     entry_price: float       # preço médio de entrada em USD
     exit_price: float
     realized_pnl_usd: float
@@ -65,7 +65,7 @@ def parse_trades(response_object: dict) -> list[FomoTrade]:
             continue
         out.append(FomoTrade(
             id=tid, mint=mint, opened=opened, updated=updated or opened, closed=_ts(t.get("closedAt")),
-            open_usd=_num(t.get("sumSwapOpen")), closed_usd=_num(t.get("sumSwapClosed")),
+            open_tokens=_num(t.get("sumSwapOpen")), closed_tokens=_num(t.get("sumSwapClosed")),
             entry_price=_num(t.get("displayAvgEntryPriceUsd") or t.get("avgEntryPrice")),
             exit_price=_num(t.get("displayAvgExitPriceUsd") or t.get("avgExitPrice")),
             realized_pnl_usd=_num(t.get("realizedPnlUsd")), cost_basis_usd=_num(t.get("totalCostBasis")),
@@ -76,26 +76,28 @@ def parse_trades(response_object: dict) -> list[FomoTrade]:
 def diff(leader: str, prev: dict[str, dict] | None, trades: list[FomoTrade]) -> tuple[dict[str, dict], list[Swap]]:
     """Compara com a leitura anterior. Na primeira leitura só guarda a base (não copia o passado).
 
-    Compra nova = trade que não existia antes. Venda = sumSwapClosed aumentou.
+    Compra nova = trade que não existia antes, com compra por swap (não transferência).
+    Venda = sumSwapClosed (tokens vendidos) aumentou. Valores em USD = tokens x preço médio.
     Recompras dentro do mesmo trade são ignoradas (o livro já copia a primeira entrada).
     """
-    snap = {t.id: {"open": t.open_usd, "closed": t.closed_usd} for t in trades}
+    snap = {t.id: {"open": t.open_tokens, "closed": t.closed_tokens} for t in trades}
     if prev is None:
         return snap, []
     events = []
     for t in trades:
         before = prev.get(t.id)
         if before is None:
-            if t.open_usd > 0 and t.entry_price > 0:
+            if t.open_tokens > 0 and t.entry_price > 0:
                 events.append(Swap(wallet=leader, signature=f"fomo:{t.id}:buy", ts=t.opened, mint=t.mint,
-                                   side="buy", token_amount=t.open_usd / t.entry_price, quote="USD",
-                                   quote_amount=t.open_usd))
+                                   side="buy", token_amount=t.open_tokens, quote="USD",
+                                   quote_amount=t.open_tokens * t.entry_price))
             continue
-        sold = t.closed_usd - before["closed"]
-        if sold > EPS:
-            px = t.exit_price or t.entry_price or 1.0
-            events.append(Swap(wallet=leader, signature=f"fomo:{t.id}:sell:{t.closed_usd:.2f}", ts=t.updated,
-                               mint=t.mint, side="sell", token_amount=sold / px, quote="USD", quote_amount=sold))
+        sold = t.closed_tokens - before["closed"]
+        if sold > EPS * max(1.0, t.closed_tokens):
+            px = t.exit_price or t.entry_price
+            events.append(Swap(wallet=leader, signature=f"fomo:{t.id}:sell:{t.closed_tokens:.6g}", ts=t.updated,
+                               mint=t.mint, side="sell", token_amount=sold, quote="USD",
+                               quote_amount=max(sold * px, 1e-9)))
     # trades que sumiram da lista (paginação) continuam na base para não virar "compra nova" depois
     merged = {**prev, **snap}
     return merged, events
@@ -133,7 +135,7 @@ def audit_fomo(leader: str, trades: list[FomoTrade], closed_count: int, criteria
     max_hold = c.get("max_median_hold_hours")
     if max_hold and res.n and res.median_hold > timedelta(hours=max_hold):
         res.reasons.append(f"segura em mediana {res.median_hold.days} dias (acima do tempo máximo da simulação)")
-    if res.top_trade_share > c["max_top_trade_share"]:
+    if res.pnl_sol > 0 and res.top_trade_share > c["max_top_trade_share"]:
         res.reasons.append(f"{res.top_trade_share:.0%} do lucro veio de um trade só")
     res.passed = not res.reasons
     return res

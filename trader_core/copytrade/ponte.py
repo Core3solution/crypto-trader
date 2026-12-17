@@ -26,7 +26,7 @@ MAX_BODY = 2_000_000
 
 
 class Ponte:
-    def __init__(self, cfg: dict, include_rejected: bool = False):
+    def __init__(self, cfg: dict, include_rejected: bool = False, reaudit: bool = False):
         self.cfg = cfg
         self.fcfg = cfg["fomo"]
         self.include_rejected = include_rejected
@@ -35,7 +35,7 @@ class Ponte:
         self.book = cli._load_book(self.limits, cfg, self.brl)
         st = json.loads(cli.STATE.read_text(encoding="utf-8")) if cli.STATE.exists() else {}
         self.snaps: dict = st.get("fomo_snapshots", {})
-        self.audits: dict = st.get("fomo_audits", {})
+        self.audits: dict = {} if reaudit else st.get("fomo_audits", {})
         self.rpc = cli._rpc(cfg)
         self.safety_cache: dict = {}
         self.lock = threading.Lock()
@@ -192,7 +192,8 @@ def make_handler(ponte: Ponte):
 
 
 def run(cfg: dict, args) -> int:
-    ponte = Ponte(cfg, include_rejected=getattr(args, "incluir_reprovados", False))
+    ponte = Ponte(cfg, include_rejected=getattr(args, "incluir_reprovados", False),
+                  reaudit=getattr(args, "reauditar", False))
     port = cfg["fomo"]["port"]
     srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(ponte))
     cli._log(f"ponte ouvindo em http://127.0.0.1:{port} ({len(cfg['fomo']['traders'])} traders na lista)")

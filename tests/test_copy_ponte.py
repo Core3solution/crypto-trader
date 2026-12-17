@@ -46,7 +46,7 @@ def test_audit_baseline_then_copy_new_buy(ponte):
     p, now = ponte
     out = p.on_trades("bom", 40, {"closedTrades": history(now)})
     assert any("APROVADO" in o for o in out) and not p.book.positions
-    buy = raw("ffff0001", now - timedelta(seconds=40), open_usd=300, entry=0.02, mint=NEW)
+    buy = raw("ffff0001", now - timedelta(seconds=40), open_tok=15_000, entry=0.02, mint=NEW)
     out = p.on_trades("bom", 40, {"activeTrades": [buy], "closedTrades": history(now)})
     assert {pos.book for pos in p.book.open()} == {"sombra", "gate"}, out
     assert (cli.JOURNAL / "AUDITORIA_FOMO.md").exists()
@@ -58,7 +58,7 @@ def test_unknown_trader_and_rejected_trader_not_copied(ponte):
     p, now = ponte
     assert "não está" in p.on_trades("estranho", 40, {})[0]
     p.on_trades("bom", 3, {"closedTrades": history(now)[:3]})
-    buy = raw("ffff0002", now, open_usd=300, entry=0.02, mint=NEW)
+    buy = raw("ffff0002", now, open_tok=15_000, entry=0.02, mint=NEW)
     p.on_trades("bom", 3, {"activeTrades": [buy]})
     assert not p.book.positions
 

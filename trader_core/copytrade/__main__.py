@@ -240,6 +240,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("script-fomo", help="imprime scripts/fomo_poller.js com a lista de traders preenchida")
     po = sub.add_parser("ponte", help="recebe os trades da fomo lidos na sua aba logada e simula")
     po.add_argument("--incluir-reprovados", action="store_true")
+    po.add_argument("--reauditar", action="store_true", help="descarta as auditorias já feitas hoje")
     args = ap.parse_args(argv)
     cfg = json.loads(CFG.read_text(encoding="utf-8"))
     if args.cmd == "script-fomo":
