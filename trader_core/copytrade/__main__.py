@@ -245,7 +245,10 @@ def main(argv: list[str] | None = None) -> int:
     cfg = json.loads(CFG.read_text(encoding="utf-8"))
     if args.cmd == "script-fomo":
         js = (ROOT / "scripts" / "fomo_poller.js").read_text(encoding="utf-8")
+        audits = json.loads(STATE.read_text(encoding="utf-8")).get("fomo_audits", {}) if STATE.exists() else {}
+        approved = [h for h in cfg["fomo"]["traders"] if audits.get(h, {}).get("passed")]
         print(js.replace("__TRADERS__", json.dumps(cfg["fomo"]["traders"]))
+                .replace("__APROVADOS__", json.dumps(approved))
                 .replace("__POLL__", str(int(cfg["fomo"]["poll_seconds"]))))
         return 0
     if args.cmd == "ponte":

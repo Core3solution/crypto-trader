@@ -60,7 +60,8 @@ class Ponte:
                                        "pnl_usd": round(r.pnl_sol * self.sol_usd), "win_rate": round(r.win_rate, 3),
                                        "profit_factor": round(min(r.profit_factor, 999), 2),
                                        "median_hold_h": round(r.median_hold.total_seconds() / 3600, 1)}
-                verdict = "APROVADO" if r.passed else "reprovado: " + "; ".join(r.reasons)
+                verdict = ("APROVADO (para receber sinais dele, gere o leitor de novo com 'script-fomo' "
+                           "e cole na aba da fomo)") if r.passed else "reprovado: " + "; ".join(r.reasons)
                 out.append(f"auditoria @{handle}: {verdict}")
                 self._write_audit_md()
             self.snaps[handle], events = diff(handle, self.snaps.get(handle), trades)

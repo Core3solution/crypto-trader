@@ -9,8 +9,10 @@
 > 2. `python -m trader_core.copytrade script-fomo` imprime o leitor com a lista de traders;
 >    cole no console (F12) de uma aba da fomo.family logada. Deixe a aba aberta. Na primeira
 >    vez o Chrome pergunta se a fomo pode baixar vários arquivos: permita.
-> 3. A cada 60 s a aba lê os trades spot de cada trader de `config/copy_trade.json → fomo.traders`
->    e salva `fomo-ponte-*.json` em Downloads; a ponte lê e apaga esses arquivos. (A CSP da
+> 3. Ao ligar e depois a cada 24 h a aba lê todos os traders de `fomo.traders` (auditoria);
+>    a cada 60 s lê só os aprovados na última auditoria (sinais). Quando surgir um aprovado
+>    novo, gere e cole o leitor de novo. Cada leitura vira `fomo-ponte-*.json` em Downloads;
+>    a ponte lê e apaga esses arquivos. (A CSP da
 >    fomo bloqueia conexão da aba com 127.0.0.1, e isso não é contornado.) Na primeira leitura do dia a ponte audita os trades fechados que a
 >    fomo mostra (só os 20 mais recentes; regras em `fomo.audit`, inclusive mediana de hold até
 >    72 h). Compra nova de trader aprovado vira posição nos livros sombra e gate; venda do
