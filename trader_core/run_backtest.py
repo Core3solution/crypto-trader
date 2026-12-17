@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -22,7 +23,7 @@ from .backtest import Backtester, kind_of
 from .limits import load_limits
 from .metrics import summarize
 from .indicators import daily_regime
-from .strategies import STRATEGIES, RegimeFiltered
+from .strategies import STRATEGIES, RegimeFiltered, RegimeSwitch
 from .synthetic import synthetic_bars
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -97,6 +98,10 @@ def main(argv: list[str]) -> int:
                     help="só opera quando o BTC fecha o dia acima da média de N dias (0 = desligado)")
     ap.add_argument("--param", action="append", default=[],
                     help="muda um parâmetro da estratégia, ex.: --param rr=3 (uma mudança por vez)")
+    ap.add_argument("--side", choices=["long", "short", "switch"], default="long",
+                    help="short = só vendas (simulação 1x); switch = compra em alta e vende em baixa (exige --regime)")
+    ap.add_argument("--funding", type=float, default=0.01,
+                    help="funding pago pelo short, em %% a cada 8h (padrão 0,01)")
     ap.add_argument("--synthetic", action="store_true", help="usa dados sintéticos (só para testar o fluxo)")
     a = ap.parse_args(argv)
 
@@ -122,13 +127,26 @@ def main(argv: list[str]) -> int:
     t0 = min(d["ts"].iloc[0] for d in frames.values())
     t1 = max(d["ts"].iloc[-1] for d in frames.values())
     split = pd.Timestamp(a.split, tz="UTC") if a.split else t0 + (t1 - t0) * (1 - a.oos)
-    strat = STRATEGIES[a.strategy](**parse_params(a.param))
+    if a.side == "switch" and not a.regime:
+        ap.error("--side switch exige --regime N")
+    params = parse_params(a.param)
+    make = STRATEGIES[a.strategy]
+    strat = make(**params, side="short") if a.side == "short" else make(**params)
+    if a.side != "long":
+        # Short só existe aqui, na simulação. config/limits.json continua com allow_short = false,
+        # então nenhum código ao vivo consegue vender a descoberto.
+        limits = replace(limits, allow_short=True)
     if a.regime:
         # histórico completo do BTC (o regime já é defasado em um dia, não olha o futuro);
         # evita perder o aquecimento da média quando --since/--until cortam os dados
         btc = synthetic_bars(6000, seed=0) if a.synthetic else data.load("BTCUSDT", a.interval)
-        strat = RegimeFiltered(strat, daily_regime(btc, a.regime))
-    bt = Backtester(limits, capital_usdt=capital, volume_bars=max(1, int(86_400_000 / data.interval_ms(a.interval))))
+        reg = daily_regime(btc, a.regime)
+        if a.side == "switch":
+            strat = RegimeSwitch(make(**params), make(**params, side="short"), reg)
+        else:
+            strat = RegimeFiltered(strat, reg, bear=(a.side == "short"))
+    bt = Backtester(limits, capital_usdt=capital, volume_bars=max(1, int(86_400_000 / data.interval_ms(a.interval))),
+                    funding_pct_per_8h=a.funding)
     kinds = {s: kind_of(s) for s in symbols}
     ins = bt.run(frames, strat, kinds=kinds, end=split)
     oos = bt.run(frames, strat, kinds=kinds, start=split)
@@ -141,6 +159,8 @@ def main(argv: list[str]) -> int:
         f"- Período: {t0:%Y-%m-%d} a {t1:%Y-%m-%d}; fora da amostra a partir de {split:%Y-%m-%d %H:%M} UTC",
         f"- Capital: R$ {limits.capital_brl:.0f} = {capital:.2f} USDT (R$ {a.brl_per_usdt}/USDT); cada parte começa do zero",
         f"- Parâmetros: {strat}",
+        f"- Lado: {dict(long='só compra', short='só venda (short 1x, simulação)', switch='compra em alta, vende em baixa (short 1x, simulação)')[a.side]}"
+        + (f"; funding {a.funding}% a cada 8h" if a.side != "long" else ""),
         f"- Filtro de regime: {f'BTC acima da média de {a.regime} dias (diário)' if a.regime else 'desligado'}",
         f"- Custos: taxa {limits.fees['taker_pct']}% por lado + slippage {limits.assumed_slippage_pct}",
         "- Execução: entrada na abertura da barra seguinte ao sinal; stop e alvo na mesma barra = stop",

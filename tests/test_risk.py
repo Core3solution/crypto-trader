@@ -119,3 +119,26 @@ def test_below_exchange_minimum(limits):
     # meme com stop muito largo gera ordem menor que 5 USDT
     v = check_order(limits, fresh_state(), proposal(symbol="WIF/USDT", kind="meme", entry=1.0, stop=0.5, target=2.0))
     assert not v.passed and any("mínimo" in r for r in v.reasons)
+
+
+def test_short_blocked_by_default_limits(limits):
+    assert limits.allow_short is False
+    v = check_order(limits, fresh_state(), proposal(side="short", entry=100.0, stop=103.0, target=94.0))
+    assert not v.passed and any("short" in r for r in v.reasons)
+
+
+def test_short_passes_only_when_limits_allow_it(limits):
+    from dataclasses import replace
+    lim = replace(limits, allow_short=True)
+    v = check_order(lim, fresh_state(), proposal(side="short", entry=100.0, stop=103.0, target=94.0))
+    assert v.passed, v.reasons
+    # mesma distância do lado comprado: mesmo tamanho
+    long_v = check_order(lim, fresh_state(), proposal(entry=100.0, stop=97.0, target=106.0))
+    assert v.sizing.notional == pytest.approx(long_v.sizing.notional)
+
+
+def test_short_requires_stop_above_and_target_below(limits):
+    from dataclasses import replace
+    lim = replace(limits, allow_short=True)
+    v = check_order(lim, fresh_state(), proposal(side="short", entry=100.0, stop=97.0, target=106.0))
+    assert not v.passed

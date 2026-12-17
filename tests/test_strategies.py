@@ -88,6 +88,65 @@ def test_regime_filtered_forwards_exit_signal():
     w = RegimeFiltered(TrendDonchian(), reg)
     w2 = RegimeFiltered(Breakout(), reg)
     df = pd.DataFrame({"_exit": [True]})
-    w.inner.exit_signal = lambda d, i: True
+    w.inner.exit_signal = lambda d, i, side="long": True
     assert w.exit_signal(df, 0) is True
     assert w2.exit_signal(df, 0) is False
+
+
+def falling(n, vol=100.0):
+    return [(200 - i, 200.5 - i, 199.5 - i, 200 - i, vol) for i in range(n)]
+
+
+def test_breakdown_short_mirrors_breakout():
+    s = Breakout(lookback=5, trend=10, atr_n=3, vol_n=5, vol_x=1.5, side="short")
+    rows = falling(12) + [(188, 189, 170, 175, 1000.0)]  # perde a mínima com volume
+    df = s.prepare(make_bars(rows))
+    sig = s.signal(df, len(df) - 1)
+    assert sig is not None and sig.side == "short"
+    assert sig.target < 175 < sig.stop
+    # sem volume não vende
+    df2 = s.prepare(make_bars(falling(12) + [(188, 189, 170, 175, 100.0)]))
+    assert s.signal(df2, len(df2) - 1) is None
+
+
+def test_trend_short_exit_on_new_high():
+    from trader_core.strategies import TrendDonchian
+    s = TrendDonchian(entry_n=5, exit_n=3, atr_n=3, side="short")
+    rows = [(100, 101, 99, 100)] * 8 + [(100, 100, 94, 95)]
+    df = s.prepare(make_bars(rows))
+    sig = s.signal(df, len(df) - 1)
+    assert sig is not None and sig.side == "short" and sig.stop > 95
+    rows2 = rows + [(95, 96, 93, 94), (94, 103, 94, 102)]
+    df2 = s.prepare(make_bars(rows2))
+    assert not s.exit_signal(df2, len(df2) - 2, side="short")
+    assert s.exit_signal(df2, len(df2) - 1, side="short")
+
+
+def test_regime_switch_longs_in_bull_shorts_in_bear():
+    from trader_core.strategies import RegimeSwitch
+    from trader_core.indicators import daily_regime
+    from tests.test_regime import hourly
+    btc = hourly([100, 101, 102, 103, 104, 50, 50, 50])
+    reg = daily_regime(btc, n_days=3)
+
+    class Fixed:
+        def __init__(self, side):
+            self.side, self.name = side, side
+
+        def prepare(self, df):
+            return df
+
+        def signal(self, df, i):
+            from trader_core.backtest import Signal
+            return Signal(stop=1, target=2, side=self.side)
+
+        def exit_signal(self, df, i, side="long"):
+            return side == self.side
+
+    sw = RegimeSwitch(Fixed("long"), Fixed("short"), reg)
+    df = sw.prepare(btc.copy())
+    up = df.index[df["ts"] == pd.Timestamp("2026-01-05 02:00", tz="UTC")][0]
+    down = df.index[df["ts"] == pd.Timestamp("2026-01-08 02:00", tz="UTC")][0]
+    assert sw.signal(df, up).side == "long"
+    assert sw.signal(df, down).side == "short"
+    assert sw.exit_signal(df, up, side="short") is True

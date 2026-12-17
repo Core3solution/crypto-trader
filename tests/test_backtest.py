@@ -11,15 +11,15 @@ class FireAt:
     """Estratégia de teste: dispara na barra i com stop/alvo fixos."""
     name = "teste"
 
-    def __init__(self, at, stop, target, max_bars=None):
-        self.at, self.stop, self.target, self.max_bars = set(at), stop, target, max_bars
+    def __init__(self, at, stop, target, max_bars=None, side="long"):
+        self.at, self.stop, self.target, self.max_bars, self.side = set(at), stop, target, max_bars, side
 
     def prepare(self, df):
         return df
 
     def signal(self, df, i):
         if i in self.at:
-            return Signal(stop=self.stop, target=self.target, max_bars=self.max_bars)
+            return Signal(stop=self.stop, target=self.target, max_bars=self.max_bars, side=self.side)
         return None
 
 
@@ -158,7 +158,7 @@ class FireAndExitAt(FireAt):
         super().__init__(at, **kw)
         self.exit_at = set(exit_at)
 
-    def exit_signal(self, df, i):
+    def exit_signal(self, df, i, side="long"):
         return i in self.exit_at
 
 
@@ -176,3 +176,44 @@ def test_exit_signal_executes_at_open_before_the_bar_range(limits):
     res = run(limits, rows, FireAndExitAt([0], exit_at=[1], stop=90, target=200))
     # saída pedida no fechamento da barra 1 executa na abertura da barra 2 (100), antes do stop
     assert res.trades[0].exit_reason == "saída da estratégia"
+
+
+@pytest.fixture
+def short_limits(limits):
+    from dataclasses import replace
+    return replace(limits, allow_short=True)
+
+
+def test_short_profits_when_price_falls(short_limits):
+    rows = [FLAT, (100, 100.5, 99, 99.5), (99.5, 99.6, 89, 90)]
+    res = run(short_limits, rows, FireAt([0], stop=105, target=90, side="short"), funding_pct_per_8h=0.0)
+    t = res.trades[0]
+    assert t.side == "short" and t.exit_reason == "alvo"
+    assert t.entry_price == pytest.approx(100 * (1 - 0.0005))  # vende pagando slippage para baixo
+    assert t.exit_price == pytest.approx(90 * (1 + 0.0005))    # recompra pagando slippage para cima
+    assert t.pnl == pytest.approx(t.qty * (t.entry_price - t.exit_price) - t.fees)
+    assert t.pnl > 0
+    assert summarize(res)["final_equity"] == pytest.approx(100 + t.pnl)
+
+
+def test_short_stop_and_gap(short_limits):
+    rows = [FLAT, FLAT, (100, 106, 99, 104)]
+    t = run(short_limits, rows, FireAt([0], stop=105, target=90, side="short"), funding_pct_per_8h=0.0).trades[0]
+    assert t.exit_reason == "stop" and t.pnl < 0
+    rows = [FLAT, FLAT, (110, 111, 108, 109)]
+    t = run(short_limits, rows, FireAt([0], stop=105, target=90, side="short"), funding_pct_per_8h=0.0).trades[0]
+    assert t.exit_reason == "stop (gap)" and t.r_multiple < -1
+
+
+def test_short_pays_funding(short_limits):
+    rows = [FLAT] * 10
+    a = run(short_limits, rows, FireAt([0], stop=105, target=90, side="short"), funding_pct_per_8h=0.0).trades[0]
+    b = run(short_limits, rows, FireAt([0], stop=105, target=90, side="short"), funding_pct_per_8h=0.01).trades[0]
+    assert b.pnl < a.pnl
+    hours = (b.exit_time - b.entry_time).total_seconds() / 3600
+    assert a.pnl - b.pnl == pytest.approx(b.qty * b.entry_price * 0.0001 * hours / 8, rel=1e-6)
+
+
+def test_short_blocked_with_default_limits(limits):
+    res = run(limits, [FLAT] * 4, FireAt([0], stop=105, target=90, side="short"))
+    assert res.trades == [] and any("short" in r for r in res.blocked)

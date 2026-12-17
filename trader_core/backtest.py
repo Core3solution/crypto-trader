@@ -8,7 +8,9 @@ Regras de execução (conservadoras, para não enganar a gente mesmo):
   taker nos dois lados (valores de `config/limits.json`).
 - Na mesma barra: abertura abaixo do stop sai na abertura (gap); se a barra
   toca stop e alvo, assume o stop (não dá para saber a ordem dentro da barra).
-- Só compra (sem short, sem alavancagem), como no modo demo.
+- Compra por padrão. Venda a descoberto (short 1x, como em futuros sem alavancagem)
+  só quando os limites permitem (`allow_short`), o que hoje só acontece em backtest.
+  O short paga funding (padrão 0,01% a cada 8h, contado como taxa).
 """
 from __future__ import annotations
 
@@ -36,6 +38,7 @@ class Signal:
     target: float
     max_bars: int | None = None
     note: str = ""
+    side: str = "long"
 
 
 class Strategy(Protocol):
@@ -68,6 +71,7 @@ class Trade:
     mae_r: float = 0.0
     max_bars: int | None = None
     note: str = ""
+    side: str = "long"
     _hi: float = 0.0
     _lo: float = float("inf")
 
@@ -83,7 +87,8 @@ class Result:
 
 class Backtester:
     def __init__(self, limits: Limits, capital_usdt: float, assumed_spread_pct: float = 0.02,
-                 volume_bars: int = 24):
+                 volume_bars: int = 24, funding_pct_per_8h: float = 0.01):
+        self.funding = funding_pct_per_8h / 100
         self.limits = limits
         self.capital = capital_usdt
         self.spread = assumed_spread_pct
@@ -151,7 +156,7 @@ class Backtester:
             t = open_pos.get(sym)
             if t is not None and exit_pending.pop(sym, False):
                 t.bars_held += 1
-                self._close(st, t, float(bar["open"]) * (1 - self._slip(t.kind)), "saída da estratégia", ts)
+                self._close(st, t, self._exit_px(t, float(bar["open"])), "saída da estratégia", ts)
                 trades.append(open_pos.pop(sym))
                 t = None
             # 2b) saída (stop/alvo/tempo) dentro desta barra
@@ -163,7 +168,7 @@ class Backtester:
                     trades.append(open_pos.pop(sym))
 
             # 2c) estratégia pode pedir saída no fechamento (executa na próxima abertura)
-            if sym in open_pos and has_exit and strategy.exit_signal(d, i):
+            if sym in open_pos and has_exit and strategy.exit_signal(d, i, side=open_pos[sym].side):
                 exit_pending[sym] = True
 
             # 3) sinal no fechamento desta barra (executa na próxima abertura)
@@ -176,12 +181,12 @@ class Backtester:
 
             last_close[sym] = float(bar["close"])
             last_ts[sym] = ts
-            st.equity = st.cash + sum(p.qty * last_close[s] for s, p in open_pos.items())
+            st.equity = st.cash + sum(self._value(p, last_close[s]) for s, p in open_pos.items())
             st.peak_equity = max(st.peak_equity, st.equity)
             curve[ts] = st.equity
 
         for sym, t in list(open_pos.items()):
-            px = last_close[sym] * (1 - self._slip(t.kind))
+            px = self._exit_px(t, last_close[sym])
             self._close(st, t, px, "fim dos dados", last_ts[sym])
             trades.append(t)
         if curve:
@@ -191,34 +196,57 @@ class Backtester:
 
     def _try_enter(self, st, sym, kind, strat_name, sig, bar, blocked) -> Trade | None:
         entry_ref = float(bar["open"])
-        if entry_ref <= sig.stop:
-            blocked["abriu abaixo do stop (sinal perdido)"] += 1
+        short = sig.side == "short"
+        if (entry_ref >= sig.stop) if short else (entry_ref <= sig.stop):
+            blocked["abriu além do stop (sinal perdido)"] += 1
             return None
-        if entry_ref >= sig.target:
-            blocked["abriu acima do alvo (sinal perdido)"] += 1
+        if (entry_ref <= sig.target) if short else (entry_ref >= sig.target):
+            blocked["abriu além do alvo (sinal perdido)"] += 1
             return None
         order = OrderProposal(symbol=sym, kind=kind, entry=entry_ref, stop=sig.stop, target=sig.target,
                               qty=None, spread_pct=self.spread, volume_24h_usd=float(bar["_vol24"]),
-                              now=bar["ts"].to_pydatetime())
+                              now=bar["ts"].to_pydatetime(), side=sig.side)
         v = check_order(self.limits, st, order)
         if not v.passed:
             for r in v.reasons:
                 blocked[_reason_key(r)] += 1
             return None
         qty = v.sizing.qty
-        fill = entry_ref * (1 + self._slip(kind))
+        fill = entry_ref * (1 - self._slip(kind)) if short else entry_ref * (1 + self._slip(kind))
         fee = qty * fill * self._fee()
-        st.cash -= qty * fill + fee
+        st.cash -= qty * fill + fee  # no short, o valor fica como margem (1x)
         st.trades_today += 1
         st.open_positions.append((sym, kind, qty * fill))
         planned = qty * risk_per_unit(self.limits, entry_ref, sig.stop, kind)
         return Trade(symbol=sym, kind=kind, strategy=strat_name, entry_time=bar["ts"], entry_price=fill,
                      qty=qty, stop=sig.stop, target=sig.target, planned_risk=planned, fees=fee,
-                     max_bars=sig.max_bars, note=sig.note, _hi=fill, _lo=fill)
+                     max_bars=sig.max_bars, note=sig.note, side=sig.side, _hi=fill, _lo=fill)
+
+    def _value(self, t: Trade, price: float) -> float:
+        """Valor da posição a preço de mercado (short 1x: margem + ganho/perda)."""
+        if t.side == "short":
+            return t.qty * (2 * t.entry_price - price)
+        return t.qty * price
+
+    def _exit_px(self, t: Trade, price: float) -> float:
+        slip = self._slip(t.kind)
+        return price * (1 + slip) if t.side == "short" else price * (1 - slip)
 
     def _check_exit(self, t: Trade, bar) -> tuple[float, str] | None:
         o, h, l, c = (float(bar[k]) for k in ("open", "high", "low", "close"))
         t._hi, t._lo = max(t._hi, h), min(t._lo, l)
+        if t.side == "short":
+            if o >= t.stop:
+                return self._exit_px(t, o), "stop (gap)"
+            if h >= t.stop:
+                return self._exit_px(t, t.stop), "stop"
+            if o <= t.target:
+                return self._exit_px(t, o), "alvo"
+            if l <= t.target:
+                return self._exit_px(t, t.target), "alvo"
+            if t.max_bars is not None and t.bars_held >= t.max_bars:
+                return self._exit_px(t, c), "tempo"
+            return None
         slip = self._slip(t.kind)
         if o <= t.stop:
             return o * (1 - slip), "stop (gap)"
@@ -234,13 +262,18 @@ class Backtester:
 
     def _close(self, st: AccountState, t: Trade, price: float, reason: str, ts) -> None:
         fee = t.qty * price * self._fee()
+        if t.side == "short" and self.funding:
+            hours = (pd.Timestamp(ts) - pd.Timestamp(t.entry_time)).total_seconds() / 3600
+            fee += t.qty * t.entry_price * self.funding * hours / 8
         t.exit_price, t.exit_reason, t.exit_time = price, reason, ts
         t.fees += fee
-        t.pnl = t.qty * (price - t.entry_price) - t.fees
+        sign = -1 if t.side == "short" else 1
+        t.pnl = sign * t.qty * (price - t.entry_price) - t.fees
         t.r_multiple = t.pnl / t.planned_risk if t.planned_risk else 0.0
-        t.mfe_r = t.qty * (t._hi - t.entry_price) / t.planned_risk if t.planned_risk else 0.0
-        t.mae_r = t.qty * (t._lo - t.entry_price) / t.planned_risk if t.planned_risk else 0.0
-        st.cash += t.qty * price - fee
+        best, worst = (t._lo, t._hi) if t.side == "short" else (t._hi, t._lo)
+        t.mfe_r = sign * t.qty * (best - t.entry_price) / t.planned_risk if t.planned_risk else 0.0
+        t.mae_r = sign * t.qty * (worst - t.entry_price) / t.planned_risk if t.planned_risk else 0.0
+        st.cash += self._value(t, price) - fee
         st.open_positions = [p for p in st.open_positions if p[0] != t.symbol]
         st.pnl_today += t.pnl
         st.pnl_week += t.pnl

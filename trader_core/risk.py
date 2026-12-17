@@ -37,6 +37,7 @@ class OrderProposal:
     spread_pct: float
     volume_24h_usd: float
     now: datetime
+    side: str = "long"           # "short" só passa se limits.allow_short (hoje: só em backtest)
 
 
 @dataclass
@@ -61,13 +62,14 @@ def _costs(limits: Limits, kind: str) -> tuple[float, float]:
 
 
 def risk_per_unit(limits: Limits, entry: float, stop: float, kind: str) -> float:
+    """Perda por unidade se o stop for atingido (vale para compra e venda: usa a distância)."""
     fee, slip = _costs(limits, kind)
-    return (entry - stop) + (entry + stop) * (fee + slip)
+    return abs(entry - stop) + (entry + stop) * (fee + slip)
 
 
 def reward_per_unit(limits: Limits, entry: float, target: float, kind: str) -> float:
     fee, slip = _costs(limits, kind)
-    return (target - entry) - (entry + target) * (fee + slip)
+    return abs(target - entry) - (entry + target) * (fee + slip)
 
 
 def size_position(limits: Limits, state: AccountState, entry: float, stop: float, kind: str) -> Sizing:
@@ -91,10 +93,20 @@ def check_order(limits: Limits, state: AccountState, order: OrderProposal) -> Ve
     if order.kind not in ("major", "meme"):
         reasons.append(f"tipo desconhecido: {order.kind}")
         return Verdict(False, reasons)
-    if order.stop >= order.entry:
-        reasons.append("stop precisa ficar abaixo da entrada (só compra, sem short)")
-    if order.target <= order.entry:
-        reasons.append("alvo precisa ficar acima da entrada")
+    if order.side == "short":
+        if not limits.allow_short:
+            reasons.append("short proibido pelos limites (allow_short = false)")
+        if order.stop <= order.entry:
+            reasons.append("no short o stop precisa ficar acima da entrada")
+        if order.target >= order.entry:
+            reasons.append("no short o alvo precisa ficar abaixo da entrada")
+    elif order.side != "long":
+        reasons.append(f"lado desconhecido: {order.side}")
+    else:
+        if order.stop >= order.entry:
+            reasons.append("stop precisa ficar abaixo da entrada")
+        if order.target <= order.entry:
+            reasons.append("alvo precisa ficar acima da entrada")
     if reasons:
         return Verdict(False, reasons)
 

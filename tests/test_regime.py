@@ -74,3 +74,13 @@ def test_cli_accepts_until_without_since(tmp_path, monkeypatch):
     from trader_core import run_backtest
     monkeypatch.setattr(run_backtest, "REPORT_DIR", tmp_path)
     assert run_backtest.main(["--synthetic", "--symbols", "BTCUSDT", "--until", "2099-01-01"]) == 0
+
+
+def test_cli_short_and_switch_do_not_touch_limits_file(tmp_path, monkeypatch):
+    from trader_core import run_backtest
+    from trader_core.limits import load_limits
+    monkeypatch.setattr(run_backtest, "REPORT_DIR", tmp_path)
+    assert run_backtest.main(["--synthetic", "--symbols", "BTCUSDT", "--side", "short", "--regime", "20"]) == 0
+    assert run_backtest.main(["--synthetic", "--symbols", "BTCUSDT", "--side", "switch", "--regime", "20",
+                              "--strategy", "trend"]) == 0
+    assert load_limits(run_backtest.ROOT / "config" / "limits.json").allow_short is False
