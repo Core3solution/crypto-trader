@@ -10,7 +10,7 @@
   const TRADERS = __TRADERS__;        // preenchido a partir de config/copy_trade.json
   const POLL_SECONDS = __POLL__;
   const API = 'https://prod-api.fomo.family';
-  const get = (u) => fetch(u, { credentials: 'include' });
+  const get = (u) => fetch(u, { credentials: 'include', signal: AbortSignal.timeout(15000) });
   const keep = ['id', 'tokenAddress', 'networkId', 'createdAt', 'updatedAt', 'closedAt', 'sumSwapOpen', 'sumSwapClosed',
     'avgEntryPrice', 'avgExitPrice', 'displayAvgEntryPriceUsd', 'displayAvgExitPriceUsd', 'realizedPnlUsd', 'totalCostBasis',
     'sumTransferIn', 'avgTransferInPrice', 'isExternallyReceived'];
@@ -43,6 +43,7 @@
         traders[handle] = { closedCount: ro.closedCount || 0, responseObject: { activeTrades: slim(ro.activeTrades), closedTrades: slim(ro.closedTrades) } };
       } catch (e) { falhas++; }
       await sleep(800);
+      window.__fomoPonteUltimo = Date.now();
     }
     if (falhas) status = (status ? status + '; ' : '') + `${falhas} leituras falharam (login expirou? recarregue a aba e rode de novo)`;
     save({ traders, status });
