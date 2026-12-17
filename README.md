@@ -17,7 +17,8 @@ tudo roda na Binance Spot Demo até cumprir os critérios de
 - [x] Fase 0: limites de risco (`config/limits.json`) e risk gate testado (`trader_core/risk.py`)
 - [x] Fase 0: conector Binance Demo, só leitura (`python -m trader_core.broker ping`)
 - [x] Fase 0: skills do ECC em `.claude/skills/`, referência do day-trader-skill em `vendor/`
-- [ ] Fase 1: dados e backtest com taxas
+- [x] Fase 1: coleta de candles e backtest com taxas e risk gate (`docs/BACKTEST.md`)
+- [ ] Fase 1: rodar com dados reais da Binance e registrar o resultado
 - [ ] Fase 2: port das skills para cripto
 - [ ] Fase 3: estratégias
 - [ ] Fase 4: simulação ao vivo (≥ 100 trades)
