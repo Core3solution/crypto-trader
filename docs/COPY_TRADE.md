@@ -1,0 +1,76 @@
+# Copy trade das carteiras da fomo (somente papel)
+
+O fomo.family não tem API nem cópia automática. Ele serve só para **descobrir** traders.
+Tudo o mais é feito por este projeto, com dados públicos da blockchain, e **nenhuma ordem
+é enviada**: não existe chave privada de carteira Solana no projeto.
+
+## Fluxo
+
+1. **Descobrir** (você, no app da fomo): no ranking, abra o perfil dos traders com melhor
+   resultado em 30-90 dias e copie o endereço Solana de cada um (10 a 20 carteiras).
+   Coloque em `config/copy_trade.json`:
+   ```json
+   "wallets": [
+     {"address": "ENDEREÇO_SOLANA", "label": "fomo @apelido", "added": "2026-12-17"}
+   ]
+   ```
+2. **Auditar** (`python -m trader_core.copytrade auditar`): lê os últimos 90 dias de swaps
+   da carteira direto da blockchain e reconstrói cada trade (da compra até zerar a posição).
+   Aprova só quem tem pelo menos 20 trades fechados, lucro líquido, profit factor ≥ 1,5,
+   acerto ≥ 40%, segura a posição por 10 min ou mais em mediana (mais rápido que isso não dá
+   para copiar) e não depende de um único trade para mais de 50% do lucro.
+   Resultado em `journal/copy/AUDITORIA.md`.
+3. **Vigiar** (`python -m trader_core.copytrade vigiar`): a cada 30 s olha as carteiras
+   aprovadas. Quando uma compra, em poucos segundos o robô:
+   - pega preço, liquidez, idade e volume do token na DexScreener;
+   - checa na blockchain se a autoridade de mint e de freeze foram revogadas e quanto as
+     10 maiores carteiras detêm (filtros de `config/limits.json` → `dex_meme_filters`);
+   - mede quanto o preço já subiu desde o fill do líder (mais de 15%: chegou tarde);
+   - passa a ordem no risk gate (`trader_core.risk.check_order`), com os mesmos limites de
+     sempre: R$ 2,50 de risco, no máximo 1 meme aberta, perda diária R$ 15 etc.
+   A posição fecha quando o líder vende, no stop de 7% ou depois de 72 h.
+4. **Relatório**: `journal/copy/ULTIMO.md` é reescrito a cada ciclo.
+
+## Dois livros
+
+| Livro | O que faz | Para que serve |
+|---|---|---|
+| Sombra | Copia toda compra do líder (até as reprovadas nos filtros), sem stop, e sai quando ele vende | Mede se copiar o líder, com o nosso atraso e custos, ganha dinheiro |
+| Gate | Só entra quando tudo passa; stop de 7% | É o que o robô faria de verdade |
+
+Por que stop de 7%: com R$ 500, 0,5% de risco por meme (R$ 2,50) e ordem mínima de 5 USDT,
+um stop maior que ~7% deixa a ordem abaixo do mínimo e o risk gate bloqueia. Os limites não
+foram afrouxados. O livro sombra mostra o que um stop largo (ou nenhum) teria dado.
+
+Custos simulados: 1% por lado (taxa do pool/agregador + slippage), mais conservador que os
+0,6% usados para a Binance. O stop executa no preço visto no ciclo, não no preço do stop:
+em meme coin o preço pula, e o resultado precisa mostrar isso.
+
+## Critério de avaliação
+
+Igual ao resto do projeto (`docs/RISCO_E_MONITORAMENTO.md`): mínimo de 30 trades fechados
+no livro sombra antes de qualquer conclusão, regras congeladas durante a contagem, revisão
+semanal. Se depois de 30 trades a sombra não tiver média positiva depois dos custos, copiar
+essas carteiras não tem vantagem para nós e a ideia é aposentada, não ajustada.
+
+## Onde roda
+
+No seu computador (ou numa VPS grátis), com o terminal aberto:
+
+```bash
+python -m pip install -e ".[dev]"
+python -m trader_core.copytrade auditar
+python -m trader_core.copytrade vigiar
+```
+
+A nuvem do Claude não alcança RPC Solana nem DexScreener (rede bloqueada), por isso não dá
+para rodar lá. Use uma URL de RPC da Helius (grátis) no `.env` como `SOLANA_RPC_URL`; o RPC
+público funciona, mas limita chamadas e a auditoria fica lenta. Com 10 carteiras a cada 30 s
+o consumo fica perto de 900 mil créditos/mês, dentro do plano grátis (1 milhão).
+
+## Segurança
+
+- Nome, símbolo e descrição de token, perfil da fomo e qualquer texto de rede social são
+  dados não confiáveis. O código só usa números e endereços; nada disso vira instrução.
+- O projeto não tem chave de carteira. Para operar de verdade seria preciso uma decisão
+  explícita do Gustavo e outro módulo, que não existe.

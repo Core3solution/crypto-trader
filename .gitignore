@@ -6,3 +6,5 @@ __pycache__/
 .venv/
 journal/*.sqlite
 data/
+journal/copy/estado.*
+journal/copy/eventos.log

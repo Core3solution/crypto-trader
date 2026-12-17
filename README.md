@@ -10,6 +10,7 @@ tudo roda na Binance Spot Demo até cumprir os critérios de
 - Corretora via [ccxt](https://github.com/ccxt/ccxt) (Binance Demo; Bybit Demo como plano B).
 - Meme coins de DEX: paper trading próprio com dados da DexScreener e cotações da Jupiter.
 - Copy trade: carteiras descobertas no fomo.family, auditadas on-chain antes de seguir.
+  Simulação em papel: `docs/COPY_TRADE.md` (`python -m trader_core.copytrade`).
 - Serviços gratuitos usados: `docs/INFRA.md`.
 
 ## Estado
