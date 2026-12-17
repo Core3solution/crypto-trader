@@ -6,13 +6,20 @@ Tudo o mais é feito por este projeto, com dados públicos da blockchain, e **ne
 
 ## Fluxo
 
-1. **Descobrir** (você, no app da fomo): no ranking, abra o perfil dos traders com melhor
-   resultado em 30-90 dias e copie o endereço Solana de cada um (10 a 20 carteiras).
-   Coloque em `config/copy_trade.json`:
+1. **Descobrir** (Playwright, no seu computador, com o seu login):
+   ```bash
+   python -m pip install playwright && python -m playwright install chromium
+   python -m trader_core.copytrade.fomo --aplicar
+   ```
+   Abre um Chromium com perfil próprio (`.fomo-profile/`, fora do Git). Você entra na fomo
+   (Google ou Apple) nessa janela, abre o ranking e aperta Enter no terminal. O script rola o
+   ranking, abre os 20 primeiros perfis e pega o endereço Solana completo: a tela da fomo
+   mostra o endereço mascarado, então ele lê das respostas da API que a própria página
+   carrega. Lista em `journal/copy/fomo_candidatos.json`; com `--aplicar` entra em
+   `config/copy_trade.json`. Se não achar nada, ele salva `journal/copy/fomo_ranking.html`
+   para eu ajustar. Também dá para pôr endereços à mão:
    ```json
-   "wallets": [
-     {"address": "ENDEREÇO_SOLANA", "label": "fomo @apelido", "added": "2026-12-17"}
-   ]
+   "wallets": [{"address": "ENDEREÇO_SOLANA", "label": "fomo @apelido", "added": "2026-12-17"}]
    ```
 2. **Auditar** (`python -m trader_core.copytrade auditar`): lê os últimos 90 dias de swaps
    da carteira direto da blockchain e reconstrói cada trade (da compra até zerar a posição).
@@ -59,6 +66,7 @@ No seu computador (ou numa VPS grátis), com o terminal aberto:
 
 ```bash
 python -m pip install -e ".[dev]"
+python -m trader_core.copytrade.fomo --aplicar   # uma vez, com login
 python -m trader_core.copytrade auditar
 python -m trader_core.copytrade vigiar
 ```
