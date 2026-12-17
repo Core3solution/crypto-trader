@@ -86,6 +86,31 @@ def wallets_from_json(obj, out: dict[str, str] | None = None) -> dict[str, str]:
     return out
 
 
+def wallets_from_har(har: dict) -> dict[str, str]:
+    """Lê um HAR salvo pelo DevTools (Edge/Chrome: Rede > Exportar HAR) e junta as carteiras
+    das respostas JSON da fomo. O HAR contém o seu token de sessão: ele é lido só aqui, no seu
+    computador, e não deve ser enviado a ninguém nem ir para o Git."""
+    out: dict[str, str] = {}
+    for e in har.get("log", {}).get("entries", []):
+        if "fomo" not in e.get("request", {}).get("url", ""):
+            continue
+        content = e.get("response", {}).get("content", {})
+        text = content.get("text") or ""
+        if content.get("encoding") == "base64":
+            import base64
+            try:
+                text = base64.b64decode(text).decode("utf-8", "replace")
+            except Exception:
+                continue
+        if "json" not in (content.get("mimeType") or "") and not text.lstrip().startswith(("{", "[")):
+            continue
+        try:
+            wallets_from_json(json.loads(text), out)
+        except ValueError:
+            continue
+    return out
+
+
 def profile_links(hrefs: list[str]) -> list[str]:
     """Links de perfil do ranking (formatos /@apelido ou /u/... /profile/...), sem repetir."""
     out = []
@@ -186,9 +211,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--aplicar", action="store_true", help="grava as carteiras em config/copy_trade.json")
     ap.add_argument("--esperar", type=float, default=0,
                     help="em vez de Enter, espera até N minutos o ranking aparecer na janela")
+    ap.add_argument("--har", help="arquivo .har exportado do Edge/Chrome com o ranking aberto (sem automação)")
     ap.add_argument("--headless", action="store_true", help="sem janela (só depois do primeiro login)")
     args = ap.parse_args(argv)
-    found = collect(args.max, args.headless, args.esperar)
+    if args.har:
+        har = json.loads(Path(args.har).read_text(encoding="utf-8-sig"))
+        found = [{"handle": h, "profile": "", "address": a, "rank": None, "origem": "har"}
+                 for a, h in wallets_from_har(har).items()]
+    else:
+        found = collect(args.max, args.headless, args.esperar)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(found, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"\n{len(found)} carteiras salvas em {OUT.relative_to(ROOT)}")

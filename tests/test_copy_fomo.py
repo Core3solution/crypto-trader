@@ -38,3 +38,20 @@ def test_wallets_from_api_json():
         {"username": "carol", "mint": A, "note": B},           # campos que não são de carteira
     ]}
     assert wallets_from_json(payload) == {A: "alice", B: ""}
+
+
+def test_wallets_from_har_reads_only_fomo_json():
+    import base64
+    import json
+    from trader_core.copytrade.fomo import wallets_from_har
+    body = json.dumps({"rows": [{"username": "alice", "walletAddress": A}]})
+    har = {"log": {"entries": [
+        {"request": {"url": "https://api.fomo.family/leaderboard"},
+         "response": {"content": {"mimeType": "application/json", "text": body}}},
+        {"request": {"url": "https://api.fomo.family/x"},
+         "response": {"content": {"mimeType": "application/json", "encoding": "base64",
+                                  "text": base64.b64encode(json.dumps({"username": "bob", "solAddress": B}).encode()).decode()}}},
+        {"request": {"url": "https://other.site/x"},
+         "response": {"content": {"mimeType": "application/json", "text": json.dumps({"walletAddress": B, "username": "z"})}}},
+    ]}}
+    assert wallets_from_har(har) == {A: "alice", B: "bob"}
