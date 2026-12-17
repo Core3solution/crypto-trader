@@ -21,7 +21,8 @@ from . import data
 from .backtest import Backtester, kind_of
 from .limits import load_limits
 from .metrics import summarize
-from .strategies import STRATEGIES
+from .indicators import daily_regime
+from .strategies import STRATEGIES, RegimeFiltered
 from .synthetic import synthetic_bars
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,6 +73,15 @@ def verdict(oos: dict) -> str:
     return "Não passa nos critérios mínimos (expectativa > 0, PF ≥ 1,3, DD < 15%) fora da amostra."
 
 
+def parse_params(items: list[str]) -> dict:
+    """'rr=3' -> {'rr': 3.0}; inteiros ficam int."""
+    out = {}
+    for it in items:
+        k, v = it.split("=", 1)
+        out[k.strip()] = int(v) if v.strip().lstrip("-").isdigit() else float(v)
+    return out
+
+
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="python -m trader_core.run_backtest")
     ap.add_argument("--symbols", default="BTCUSDT,ETHUSDT,SOLUSDT")
@@ -82,6 +92,11 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--oos", type=float, default=0.3, help="fração final usada como teste fora da amostra")
     ap.add_argument("--brl-per-usdt", type=float, default=5.5,
                     help="cotação para converter os R$ 500 em USDT (padrão 5,5; ajuste para a do dia)")
+    ap.add_argument("--split", help="AAAA-MM-DD: início do teste fora da amostra (substitui --oos)")
+    ap.add_argument("--regime", type=int, default=0,
+                    help="só opera quando o BTC fecha o dia acima da média de N dias (0 = desligado)")
+    ap.add_argument("--param", action="append", default=[],
+                    help="muda um parâmetro da estratégia, ex.: --param rr=3 (uma mudança por vez)")
     ap.add_argument("--synthetic", action="store_true", help="usa dados sintéticos (só para testar o fluxo)")
     a = ap.parse_args(argv)
 
@@ -95,13 +110,24 @@ def main(argv: list[str]) -> int:
     if a.since or a.until:
         lo = pd.Timestamp(a.since, tz="UTC") if a.since else None
         hi = pd.Timestamp(a.until, tz="UTC") if a.until else None
-        frames = {s: d[((lo is None) | (d["ts"] >= lo)) & ((hi is None) | (d["ts"] < hi))].reset_index(drop=True)
-                  for s, d in frames.items()}
+        def _cut(d):
+            keep = pd.Series(True, index=d.index)
+            if lo is not None:
+                keep &= d["ts"] >= lo
+            if hi is not None:
+                keep &= d["ts"] < hi
+            return d[keep].reset_index(drop=True)
+        frames = {s: _cut(d) for s, d in frames.items()}
 
     t0 = min(d["ts"].iloc[0] for d in frames.values())
     t1 = max(d["ts"].iloc[-1] for d in frames.values())
-    split = t0 + (t1 - t0) * (1 - a.oos)
-    strat = STRATEGIES[a.strategy]()
+    split = pd.Timestamp(a.split, tz="UTC") if a.split else t0 + (t1 - t0) * (1 - a.oos)
+    strat = STRATEGIES[a.strategy](**parse_params(a.param))
+    if a.regime:
+        # histórico completo do BTC (o regime já é defasado em um dia, não olha o futuro);
+        # evita perder o aquecimento da média quando --since/--until cortam os dados
+        btc = synthetic_bars(6000, seed=0) if a.synthetic else data.load("BTCUSDT", a.interval)
+        strat = RegimeFiltered(strat, daily_regime(btc, a.regime))
     bt = Backtester(limits, capital_usdt=capital, volume_bars=max(1, int(86_400_000 / data.interval_ms(a.interval))))
     kinds = {s: kind_of(s) for s in symbols}
     ins = bt.run(frames, strat, kinds=kinds, end=split)
@@ -115,6 +141,7 @@ def main(argv: list[str]) -> int:
         f"- Período: {t0:%Y-%m-%d} a {t1:%Y-%m-%d}; fora da amostra a partir de {split:%Y-%m-%d %H:%M} UTC",
         f"- Capital: R$ {limits.capital_brl:.0f} = {capital:.2f} USDT (R$ {a.brl_per_usdt}/USDT); cada parte começa do zero",
         f"- Parâmetros: {strat}",
+        f"- Filtro de regime: {f'BTC acima da média de {a.regime} dias (diário)' if a.regime else 'desligado'}",
         f"- Custos: taxa {limits.fees['taker_pct']}% por lado + slippage {limits.assumed_slippage_pct}",
         "- Execução: entrada na abertura da barra seguinte ao sinal; stop e alvo na mesma barra = stop",
         "",
@@ -123,9 +150,9 @@ def main(argv: list[str]) -> int:
         f"**Leitura:** {verdict(s_oos)}", "",
     ])
     REPORT_DIR.mkdir(exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M")
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     tag = "synthetic" if a.synthetic else a.interval
-    base = REPORT_DIR / f"{stamp}_{a.strategy}_{tag}"
+    base = REPORT_DIR / f"{stamp}_{strat.name}_{tag}"
     base.with_suffix(".md").write_text(md, encoding="utf-8")
     rows = [{k: v for k, v in vars(t).items() if not k.startswith("_")} | {"amostra": part}
             for part, res in (("dentro", ins), ("fora", oos)) for t in res.trades]

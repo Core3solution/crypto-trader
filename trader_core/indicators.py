@@ -39,3 +39,18 @@ def rsi(close: pd.Series, n: int = 14) -> pd.Series:
 def rolling_quote_volume(df: pd.DataFrame, bars: int) -> pd.Series:
     """Volume em USDT das últimas `bars` barras (24 barras de 1h = volume 24h)."""
     return df["quote_volume"].rolling(bars, min_periods=1).sum()
+
+
+def daily_regime(btc: pd.DataFrame, n_days: int = 50) -> pd.Series:
+    """Regime de mercado: True quando o último fechamento DIÁRIO completo do BTC está
+    acima da média de `n_days` dias. Indexado pelo momento em que a informação fica
+    disponível (00:00 UTC do dia seguinte), para usar com `.asof(ts)` sem olhar o futuro."""
+    daily = btc.set_index("ts")["close"].resample("1D").last().dropna()
+    up = (daily > daily.rolling(n_days).mean()).astype(bool)
+    up.index = up.index + pd.Timedelta(days=1)
+    return up
+
+
+def prior_low(df: pd.DataFrame, n: int) -> pd.Series:
+    """Mínima das n barras ANTERIORES (não inclui a barra atual)."""
+    return df["low"].shift(1).rolling(n).min()

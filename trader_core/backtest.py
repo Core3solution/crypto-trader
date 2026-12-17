@@ -114,6 +114,8 @@ class Backtester:
                           peak_equity=self.capital, cash=self.capital)
         open_pos: dict[str, Trade] = {}
         pending: dict[str, Signal] = {}
+        exit_pending: dict[str, bool] = {}
+        has_exit = hasattr(strategy, "exit_signal")
         last_close: dict[str, float] = {}
         last_ts: dict[str, pd.Timestamp] = {}
         trades: list[Trade] = []
@@ -145,14 +147,24 @@ class Backtester:
                 if t is not None:
                     open_pos[sym] = t
 
-            # 2) saída (stop/alvo/tempo) dentro desta barra
+            # 2a) saída pedida pela estratégia no fechamento anterior: executa na abertura
             t = open_pos.get(sym)
+            if t is not None and exit_pending.pop(sym, False):
+                t.bars_held += 1
+                self._close(st, t, float(bar["open"]) * (1 - self._slip(t.kind)), "saída da estratégia", ts)
+                trades.append(open_pos.pop(sym))
+                t = None
+            # 2b) saída (stop/alvo/tempo) dentro desta barra
             if t is not None:
                 t.bars_held += 1
                 done = self._check_exit(t, bar)
                 if done:
                     self._close(st, t, *done, ts)
                     trades.append(open_pos.pop(sym))
+
+            # 2c) estratégia pode pedir saída no fechamento (executa na próxima abertura)
+            if sym in open_pos and has_exit and strategy.exit_signal(d, i):
+                exit_pending[sym] = True
 
             # 3) sinal no fechamento desta barra (executa na próxima abertura)
             nxt_ok = i + 1 < len(d) and (end is None or d["ts"].iloc[i + 1] < end)

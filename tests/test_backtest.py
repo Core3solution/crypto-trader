@@ -149,3 +149,30 @@ def test_window_uses_history_for_indicators_but_trades_only_inside(limits):
                  kinds={"BTCUSDT": "major"}, start=bars["ts"].iloc[5])
     assert res.trades and all(t.entry_time >= bars["ts"].iloc[6] for t in res.trades)
     assert res.equity_curve.index[0] >= bars["ts"].iloc[5]
+
+
+class FireAndExitAt(FireAt):
+    """Entra na barra i e pede saída no fechamento da barra j (sai na abertura de j+1)."""
+
+    def __init__(self, at, exit_at, **kw):
+        super().__init__(at, **kw)
+        self.exit_at = set(exit_at)
+
+    def exit_signal(self, df, i):
+        return i in self.exit_at
+
+
+def test_strategy_exit_signal_closes_at_next_open(limits):
+    rows = [FLAT, FLAT, (100, 104, 99, 103), (103.5, 104, 103, 103.8), FLAT]
+    res = run(limits, rows, FireAndExitAt([0], exit_at=[2], stop=90, target=200))
+    t = res.trades[0]
+    assert t.exit_reason == "saída da estratégia"
+    assert t.exit_time == res_ts(rows, 3)
+    assert t.exit_price == pytest.approx(103.5 * (1 - 0.0005))
+
+
+def test_exit_signal_executes_at_open_before_the_bar_range(limits):
+    rows = [FLAT, FLAT, (100, 101, 80, 85), FLAT]
+    res = run(limits, rows, FireAndExitAt([0], exit_at=[1], stop=90, target=200))
+    # saída pedida no fechamento da barra 1 executa na abertura da barra 2 (100), antes do stop
+    assert res.trades[0].exit_reason == "saída da estratégia"

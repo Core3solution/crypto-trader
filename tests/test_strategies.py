@@ -66,3 +66,28 @@ def test_synthetic_is_deterministic_and_valid():
     pd.testing.assert_frame_equal(a, b)
     assert (a["high"] >= a[["open", "close"]].max(axis=1)).all()
     assert (a["low"] <= a[["open", "close"]].min(axis=1)).all()
+
+
+def test_trend_donchian_entry_and_exit():
+    from trader_core.strategies import TrendDonchian
+    s = TrendDonchian(entry_n=5, exit_n=3, atr_n=3, atr_stop=2.0, trend=0)
+    rows = [(100, 101, 99, 100)] * 8 + [(100, 106, 100, 105)]  # rompe a máxima de 5 barras
+    df = s.prepare(make_bars(rows))
+    sig = s.signal(df, len(df) - 1)
+    assert sig is not None and sig.stop < 105 and sig.max_bars is None
+    # depois cai abaixo da mínima das 3 barras anteriores: pede saída
+    rows2 = rows + [(105, 107, 104, 106), (106, 106, 95, 96)]
+    df2 = s.prepare(make_bars(rows2))
+    assert not s.exit_signal(df2, len(df2) - 2)
+    assert s.exit_signal(df2, len(df2) - 1)
+
+
+def test_regime_filtered_forwards_exit_signal():
+    from trader_core.strategies import RegimeFiltered, TrendDonchian
+    reg = pd.Series(dtype=bool)
+    w = RegimeFiltered(TrendDonchian(), reg)
+    w2 = RegimeFiltered(Breakout(), reg)
+    df = pd.DataFrame({"_exit": [True]})
+    w.inner.exit_signal = lambda d, i: True
+    assert w.exit_signal(df, 0) is True
+    assert w2.exit_signal(df, 0) is False

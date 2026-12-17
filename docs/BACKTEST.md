@@ -16,7 +16,11 @@ python -m trader_core.run_backtest --symbols BTCUSDT,ETHUSDT,SOLUSDT --interval 
 python -m trader_core.run_backtest --synthetic
 ```
 
-Opções úteis: `--since/--until AAAA-MM-DD`, `--oos 0.3` (fração final usada
+Opções úteis: `--split AAAA-MM-DD` (data exata de início do teste fora da amostra),
+`--regime N` (só opera com o BTC fechando o dia acima da média de N dias),
+`--param chave=valor` (muda um parâmetro da estratégia; uma mudança por vez),
+`--strategy trend` (seguidor de tendência com saída pela mínima de N barras),
+`--since/--until AAAA-MM-DD`, `--oos 0.3` (fração final usada
 como teste fora da amostra), `--brl-per-usdt 5.5` (cotação para converter os
 R$ 500; use a do dia).
 
@@ -55,3 +59,12 @@ Escolhidas para o backtest errar para o lado pessimista:
   e o copy trade entram nas fases 3 e 4.
 - Backtest bom não garante resultado. Critério para seguir: fora da amostra, com
   ≥ 30 trades, expectativa > 0, profit factor ≥ 1,3 e drawdown < 15%.
+
+## Protocolo de iteração (para não ajustar ao passado)
+
+- Desenvolvimento: `--since 2024-01-01 --until 2026-08-01 --split 2025-08-01`
+  (treino jan/2024 a jul/2025, validação ago/2025 a jul/2026).
+- Período final separado: ago/2026 em diante. Rodar **uma vez**, só com a versão
+  escolhida na validação: `--since 2024-01-01 --split 2026-08-01`.
+- O filtro de regime usa o BTC desde 2023 para aquecer a média:
+  `python -m trader_core.data fetch BTCUSDT 4h --since 2023-01-01`.

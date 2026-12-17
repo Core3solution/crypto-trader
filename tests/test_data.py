@@ -54,3 +54,21 @@ def test_interval_ms():
     assert data.interval_ms("1h") == H
     assert data.interval_ms("15m") == H // 4
     assert data.interval_ms("1d") == 24 * H
+
+
+def test_update_backfills_when_since_is_before_cache(tmp_path, monkeypatch):
+    from datetime import datetime, timezone
+    monkeypatch.setattr(data, "CACHE_DIR", tmp_path)
+    data.save_cache(data.cache_path("BTCUSDT", "1h"), data.parse_klines([kline(10 * H, 11 * H - 1)]))
+    starts = []
+
+    def get_json(url, params):
+        starts.append(params["startTime"])
+        s = params["startTime"]
+        if params.get("endTime", 10 ** 15) <= 10 * H:  # pedido de preenchimento para trás
+            return [kline(t, t + H - 1) for t in range(s, params["endTime"], H)]
+        return []
+
+    df = data.update("BTCUSDT", "1h", datetime.fromtimestamp(8 * H / 1000, tz=timezone.utc), get_json=get_json)
+    assert 8 * H in starts
+    assert len(df) == 3 and df["ts"].is_monotonic_increasing
