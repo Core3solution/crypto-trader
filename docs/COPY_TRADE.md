@@ -21,10 +21,12 @@ Tudo o mais é feito por este projeto, com dados públicos da blockchain, e **ne
    ```json
    "wallets": [{"address": "ENDEREÇO_SOLANA", "label": "fomo @apelido", "added": "2026-12-17"}]
    ```
-   Lista atual (17/12/2026): 28 carteiras do ranking de 30 dias da fomo (top 36 por PnL),
-   coletadas da API do ranking na aba logada do Gustavo, sem robôs óbvios (mais de 3.000
-   trades em 30 dias) e sem quem quase não opera (menos de 20). O PnL da fomo é só a
-   triagem; quem decide é a auditoria abaixo.
+   Lista atual (17/12/2026): 27 carteiras do ranking **spot** de 30 dias da fomo (top 40),
+   sem robôs óbvios (mais de 3.000 trades/mês) e sem quem quase não opera (menos de 20).
+   Atenção: o campo `address` do perfil da fomo NÃO é a carteira que negocia. O endereço
+   certo é o `userAddress` dos trades spot (rede Solana) de cada trader, e o ranking
+   "both" mistura perps da Hyperliquid, que não dá para copiar on-chain. O PnL da fomo é só
+   a triagem; quem decide é a auditoria abaixo.
 2. **Auditar** (`python -m trader_core.copytrade auditar`): lê os últimos 90 dias de swaps
    da carteira direto da blockchain e reconstrói cada trade (da compra até zerar a posição).
    Aprova só quem tem pelo menos 20 trades fechados, lucro líquido, profit factor ≥ 1,5,
