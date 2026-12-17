@@ -17,6 +17,7 @@ import json
 import os
 import re
 import sys
+import time
 from datetime import date
 from pathlib import Path
 
@@ -114,7 +115,7 @@ def merge_wallets(cfg: dict, found: list[dict]) -> int:
     return added
 
 
-def collect(max_traders: int, headless: bool) -> list[dict]:
+def collect(max_traders: int, headless: bool, wait_minutes: float = 0) -> list[dict]:
     from playwright.sync_api import sync_playwright
 
     found: list[dict] = []
@@ -137,7 +138,20 @@ def collect(max_traders: int, headless: bool) -> list[dict]:
         page.goto(HOME)
         print("\n1) Na janela que abriu, faça login na fomo (Google ou Apple), se ainda não estiver logado.")
         print("2) Abra o RANKING (leaderboard) no período que quiser (ex.: 30 dias) e role até ver os traders.")
-        input("3) Quando o ranking estiver na tela, volte aqui e aperte Enter... ")
+        if wait_minutes:
+            print(f"3) Esperando até {wait_minutes:.0f} min o ranking aparecer na janela (não precisa apertar nada)...")
+            deadline = time.monotonic() + wait_minutes * 60
+            while time.monotonic() < deadline:
+                page.wait_for_timeout(5000)
+                try:
+                    hrefs = page.eval_on_selector_all("a[href]", "els => els.map(e => e.getAttribute('href'))")
+                except Exception:
+                    continue  # página navegando (login)
+                if len(profile_links(hrefs)) >= 5:
+                    page.wait_for_timeout(3000)
+                    break
+        else:
+            input("3) Quando o ranking estiver na tela, volte aqui e aperte Enter... ")
         for _ in range(10):  # rola para carregar mais linhas
             page.mouse.wheel(0, 4000)
             page.wait_for_timeout(600)
@@ -170,9 +184,11 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m trader_core.copytrade.fomo")
     ap.add_argument("--max", type=int, default=20, help="quantos traders do topo do ranking (padrão 20)")
     ap.add_argument("--aplicar", action="store_true", help="grava as carteiras em config/copy_trade.json")
+    ap.add_argument("--esperar", type=float, default=0,
+                    help="em vez de Enter, espera até N minutos o ranking aparecer na janela")
     ap.add_argument("--headless", action="store_true", help="sem janela (só depois do primeiro login)")
     args = ap.parse_args(argv)
-    found = collect(args.max, args.headless)
+    found = collect(args.max, args.headless, args.esperar)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(found, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"\n{len(found)} carteiras salvas em {OUT.relative_to(ROOT)}")
