@@ -6,3 +6,8 @@ __pycache__/
 .venv/
 journal/*.sqlite
 data/
+journal/copy/estado.*
+journal/copy/eventos.log
+.fomo-profile/
+journal/copy/fomo_ranking.html
+*.har
