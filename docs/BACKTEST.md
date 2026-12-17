@@ -68,3 +68,10 @@ Escolhidas para o backtest errar para o lado pessimista:
   escolhida na validação: `--since 2024-01-01 --split 2026-08-01`.
 - O filtro de regime usa o BTC desde 2023 para aquecer a média:
   `python -m trader_core.data fetch BTCUSDT 4h --since 2023-01-01`.
+
+## Simulação em papel (desde 17/12/2026)
+
+`python -m trader_core.paper --brl-per-usdt <cotação>` roda a candidata congelada
+(rompimento diário, compra com BTC acima da média de 50 dias e vende abaixo, 12 moedas)
+a partir de 17/12/2026 e escreve `journal/paper/ULTIMO.md`. Não envia ordens. Rodar
+depois de 00:00 UTC. Mudar qualquer parâmetro reinicia a contagem dos 30 trades.
