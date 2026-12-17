@@ -63,7 +63,7 @@ def test_ping_with_key(monkeypatch):
 
 def test_load_env_does_not_override(tmp_path, monkeypatch):
     p = tmp_path / ".env"
-    p.write_text("FOO_X=from_file\n# comentário\nBAR_X='quoted'\n")
+    p.write_text("FOO_X=from_file\n# comentário\nBAR_X='quoted'\n", encoding="utf-8")
     monkeypatch.setenv("FOO_X", "already")
     monkeypatch.delenv("BAR_X", raising=False)
     broker.load_env(p)

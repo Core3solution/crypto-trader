@@ -56,3 +56,22 @@ python -m trader_core.acoes.pipeline rodar --sensibilidade
 
 Saída em `reports/acoes/`: `resultado.json`, `carteiras.csv` (gestores e ações de cada
 trimestre) e `curva.csv` (clone contra SPY, QQQ e RSP).
+
+## Resultado da primeira rodada (17/12/2026, no computador do Gustavo)
+
+55 trimestres (29.364 carteiras, 2.226 gestores). Valores em dólar, custo 0,10% por lado, antes do imposto.
+
+| Série | Descoberta (até 2021): anual / maior queda / Sharpe | Validação (2022-2025) |
+| --- | --- | --- |
+| Clone principal (giro 20%, 20 ações) | 12,6% / 32,7% / 0,70 | 11,1% / 28,9% / 0,63 |
+| SPY | 14,7% / 33,7% / 0,87 | 10,9% / 24,5% / 0,66 |
+| QQQ | 22,0% / 28,6% / 1,06 | 11,9% / 34,8% / 0,60 |
+| RSP | 12,6% / 39,0% / 0,72 | 5,9% / 21,4% / 0,43 |
+
+Veredito: **reprovado**. Perde do SPY na descoberta e empata na validação com Sharpe menor.
+Na grade de 9 variações nenhuma tem Sharpe acima do SPY nos dois períodos. 2026 não foi aberto.
+
+Furo conhecido: 84 de 271 CUSIPs sem ticker na OpenFIGI (12% do peso em média, até 60% nos
+primeiros trimestres; empresas compradas ou deslistadas e CUSIPs estrangeiros, que pedem ID_CINS).
+Por isso o cenário de deslistadas não testou nada. Também entram ETFs de índice (SPY, IVV, VTI)
+nas carteiras de alguns gestores, o que puxa o clone para o próprio mercado.
