@@ -40,6 +40,16 @@ class Ponte:
         self.safety_cache: dict = {}
         self.lock = threading.Lock()
         self.last_seen: dict[str, float] = {}
+        self._warned = False
+
+    def is_stale(self, now: float) -> bool:
+        """Sem aprovados a aba só lê uma vez por dia; com aprovados, a cada poll_seconds."""
+        if not self.last_seen:
+            return False
+        newest = max(self.last_seen.values())
+        approved = [h for h in self.fcfg["traders"] if self.followed(h)]
+        limit = 10 * self.fcfg["poll_seconds"] if approved else 25 * 3600
+        return now - newest > limit
 
     def followed(self, handle: str) -> bool:
         a = self.audits.get(handle)
@@ -52,6 +62,7 @@ class Ponte:
         out = []
         with self.lock:
             self.last_seen[handle] = time.time()
+            self._warned = False
             today = cli._now().date().isoformat()
             if self.audits.get(handle, {}).get("date") != today:
                 r = audit_fomo(handle, trades, closed_count, self.fcfg["audit"], self.sol_usd)
@@ -81,9 +92,9 @@ class Ponte:
                 cli.mark_open(self.book)
             except Exception as e:
                 cli._log(f"erro ao atualizar preços: {e}")
-            stale = [h for h, t in self.last_seen.items() if time.time() - t > 10 * self.fcfg["poll_seconds"]]
-            if self.last_seen and len(stale) == len(self.last_seen):
-                cli._log("a aba da fomo parou de mandar dados (aba fechada ou login expirou?)")
+            if self.is_stale(time.time()) and not self._warned:
+                cli._log("a aba da fomo parou de mandar dados (aba fechada, PC suspenso ou login expirou?)")
+                self._warned = True
             self._save()
 
     def _save(self) -> None:

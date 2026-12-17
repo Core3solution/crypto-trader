@@ -91,3 +91,12 @@ def test_drop_file_processed_and_deleted(ponte, tmp_path):
                              "status": "achei 1 de 1"}))
     assert ponte_mod.process_drop_file(p, f) == 1
     assert not f.exists() and p.audits["bom"]["passed"]
+
+
+def test_stale_alarm_depends_on_approved(ponte):
+    p, now = ponte
+    p.last_seen["bom"] = 1000.0
+    assert not p.is_stale(1000.0 + 3600)            # ninguém aprovado: leitura diária é normal
+    assert p.is_stale(1000.0 + 26 * 3600)
+    p.audits["bom"] = {"passed": True}
+    assert p.is_stale(1000.0 + 3600)                # com aprovado, 1 h sem dados é problema
