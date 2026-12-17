@@ -237,10 +237,16 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--incluir-reprovadas", action="store_true")
     v.add_argument("--ciclos", type=int, default=0, help="para depois de N ciclos (0 = sem fim)")
     sub.add_parser("relatorio")
+    sub.add_parser("script-fomo", help="imprime scripts/fomo_poller.js com a lista de traders preenchida")
     po = sub.add_parser("ponte", help="recebe os trades da fomo lidos na sua aba logada e simula")
     po.add_argument("--incluir-reprovados", action="store_true")
     args = ap.parse_args(argv)
     cfg = json.loads(CFG.read_text(encoding="utf-8"))
+    if args.cmd == "script-fomo":
+        js = (ROOT / "scripts" / "fomo_poller.js").read_text(encoding="utf-8")
+        print(js.replace("__TRADERS__", json.dumps(cfg["fomo"]["traders"]))
+                .replace("__POLL__", str(int(cfg["fomo"]["poll_seconds"]))))
+        return 0
     if args.cmd == "ponte":
         from .ponte import run
         return run(cfg, args)

@@ -1,13 +1,18 @@
 """Ponte local: recebe da sua aba logada da fomo os trades dos traders seguidos e simula.
 
-O login da fomo fica só no navegador (a própria fomo renova). O script da aba
-(scripts/fomo_poller.js) lê a API de trades e manda para http://127.0.0.1:<porta>/trades.
+O login da fomo fica só no navegador (a própria fomo renova). A política de segurança da
+fomo (CSP) não deixa a aba falar com 127.0.0.1, e isso não é contornado: o script da aba
+(scripts/fomo_poller.js) salva a cada ciclo um arquivo fomo-ponte-*.json na pasta de
+Downloads, e a ponte lê, processa e apaga só esses arquivos. O servidor HTTP continua
+disponível para quem preferir colar o JSON manualmente ou para testes.
 Aqui só entra JSON; nada daqui é executado como instrução. Nenhuma ordem é enviada.
 """
 from __future__ import annotations
 
 import json
+import os
 import threading
+from pathlib import Path
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -98,6 +103,39 @@ class Ponte:
         (cli.JOURNAL / "AUDITORIA_FOMO.md").write_text("\n".join(rows) + "\n", encoding="utf-8")
 
 
+def process_drop_file(ponte: Ponte, path: Path) -> int:
+    """Lê um fomo-ponte-*.json salvo pela aba: {"traders": {handle: {closedCount, responseObject}}}."""
+    if path.stat().st_size > 20 * MAX_BODY:
+        cli._log(f"arquivo grande demais ignorado: {path.name}")
+        path.unlink()
+        return 0
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (ValueError, OSError):
+        return 0   # ainda sendo gravado; tenta no próximo ciclo
+    n = 0
+    for handle, item in (data.get("traders") or {}).items():
+        if isinstance(item, dict):
+            ponte.on_trades(str(handle)[:40], int(item.get("closedCount") or 0), item.get("responseObject") or {})
+            n += 1
+    if data.get("status"):
+        cli._log(f"aba da fomo: {str(data['status'])[:200]}")
+    path.unlink()
+    return n
+
+
+def watch_downloads(ponte: Ponte, folder: Path) -> None:
+    while True:
+        for f in sorted(folder.glob("fomo-ponte-*.json")):
+            if time.time() - f.stat().st_mtime < 2:
+                continue
+            try:
+                process_drop_file(ponte, f)
+            except Exception as e:
+                cli._log(f"erro lendo {f.name}: {e}")
+        time.sleep(3)
+
+
 def make_handler(ponte: Ponte):
     class H(BaseHTTPRequestHandler):
         def _cors(self):
@@ -159,6 +197,9 @@ def run(cfg: dict, args) -> int:
     srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(ponte))
     cli._log(f"ponte ouvindo em http://127.0.0.1:{port} ({len(cfg['fomo']['traders'])} traders na lista)")
     threading.Thread(target=srv.serve_forever, daemon=True).start()
+    folder = Path(os.path.expanduser(cfg["fomo"].get("download_dir") or "~/Downloads"))
+    cli._log(f"lendo arquivos fomo-ponte-*.json em {folder}")
+    threading.Thread(target=watch_downloads, args=(ponte, folder), daemon=True).start()
     try:
         while True:
             time.sleep(cfg["fomo"]["poll_seconds"])

@@ -82,3 +82,12 @@ def test_http_cors_and_trades(ponte):
         urllib.request.urlopen(req)
     assert e.value.code == 403
     srv.shutdown()
+
+
+def test_drop_file_processed_and_deleted(ponte, tmp_path):
+    p, now = ponte
+    f = tmp_path / "fomo-ponte-1.json"
+    f.write_text(json.dumps({"traders": {"bom": {"closedCount": 40, "responseObject": {"closedTrades": history(now)}}},
+                             "status": "achei 1 de 1"}))
+    assert ponte_mod.process_drop_file(p, f) == 1
+    assert not f.exists() and p.audits["bom"]["passed"]

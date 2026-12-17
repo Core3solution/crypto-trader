@@ -6,10 +6,12 @@
 > própria API de trades da fomo, lida na aba logada dele:
 >
 > 1. `python -m trader_core.copytrade ponte` (servidor local em 127.0.0.1:8765).
-> 2. Numa aba da fomo.family logada, cole `scripts/fomo_poller.js` no console (F12). Se o
->    Chrome perguntar sobre acesso à rede local, permita. Deixe a aba aberta.
+> 2. `python -m trader_core.copytrade script-fomo` imprime o leitor com a lista de traders;
+>    cole no console (F12) de uma aba da fomo.family logada. Deixe a aba aberta. Na primeira
+>    vez o Chrome pergunta se a fomo pode baixar vários arquivos: permita.
 > 3. A cada 60 s a aba lê os trades spot de cada trader de `config/copy_trade.json → fomo.traders`
->    e manda para a ponte. Na primeira leitura do dia a ponte audita os trades fechados que a
+>    e salva `fomo-ponte-*.json` em Downloads; a ponte lê e apaga esses arquivos. (A CSP da
+>    fomo bloqueia conexão da aba com 127.0.0.1, e isso não é contornado.) Na primeira leitura do dia a ponte audita os trades fechados que a
 >    fomo mostra (só os 20 mais recentes; regras em `fomo.audit`, inclusive mediana de hold até
 >    72 h). Compra nova de trader aprovado vira posição nos livros sombra e gate; venda do
 >    líder fecha. Resultado em `journal/copy/ULTIMO.md` e `journal/copy/AUDITORIA_FOMO.md`.

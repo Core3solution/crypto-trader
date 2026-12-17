@@ -65,6 +65,7 @@
       "min_median_hold_minutes": 10,
       "max_median_hold_hours": 72,
       "max_top_trade_share": 0.5
-    }
+    },
+    "download_dir": "~/Downloads"
   }
 }
