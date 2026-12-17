@@ -18,10 +18,12 @@ nem enviada para o Git.
 8. Na pasta do projeto, copie `.env.example` para `.env` e cole as duas
    chaves ali. O `.env` está no `.gitignore` e não sobe para o GitHub.
 
-Para testar a conexão (quando o conector estiver pronto):
+Para testar a conexão:
 
 ```bash
-python -m trader_core.broker ping   # mostra saldo demo, sem enviar ordem
+python -m pip install -e .
+python -m trader_core.broker ping            # hora do servidor, pares USDT e saldo demo; não envia ordem
+python -m trader_core.broker quote PEPE/USDT # preço, spread e volume 24h
 ```
 
 Endpoints usados (documentação oficial):

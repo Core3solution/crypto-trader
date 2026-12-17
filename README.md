@@ -8,12 +8,15 @@ tudo roda na Binance Spot Demo até cumprir os critérios de
   (scanner → entrada → saída → time machine → tamanho → risk gate → corretora).
 - Skills técnicas selecionadas do [ECC](https://github.com/affaan-m/ECC).
 - Corretora via [ccxt](https://github.com/ccxt/ccxt) (Binance Demo; Bybit Demo como plano B).
-- Meme coins de DEX: paper trading próprio com dados da DexScreener.
+- Meme coins de DEX: paper trading próprio com dados da DexScreener e cotações da Jupiter.
+- Copy trade: carteiras descobertas no fomo.family, auditadas on-chain antes de seguir.
+- Serviços gratuitos usados: `docs/INFRA.md`.
 
 ## Estado
 
 - [x] Fase 0: limites de risco (`config/limits.json`) e risk gate testado (`trader_core/risk.py`)
-- [ ] Fase 0: conector Binance Demo
+- [x] Fase 0: conector Binance Demo, só leitura (`python -m trader_core.broker ping`)
+- [x] Fase 0: skills do ECC em `.claude/skills/`, referência do day-trader-skill em `vendor/`
 - [ ] Fase 1: dados e backtest com taxas
 - [ ] Fase 2: port das skills para cripto
 - [ ] Fase 3: estratégias
