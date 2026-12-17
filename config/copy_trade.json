@@ -1,223 +1,6 @@
 {
   "_doc": "Simulação de copy trade (somente papel). Explicação em docs/COPY_TRADE.md. Mudar regra de entrada/saída reinicia a contagem dos 30 trades.",
-  "wallets": [
-    {
-      "address": "HYWm5g3Sn912QoTvHtAvERQWDnNBZZkuzzjhD48cz2iS",
-      "label": "fomo @ThePumponomics",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 1,
-      "fomo_pnl_30d_usd": 907206,
-      "fomo_trades_30d": 453
-    },
-    {
-      "address": "BdUFmtPvXKzQgYwDJ6UtMd4zrKjSHX5rhSXhCw6NUqF3",
-      "label": "fomo @niuniu255431",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 4,
-      "fomo_pnl_30d_usd": 258710,
-      "fomo_trades_30d": 827
-    },
-    {
-      "address": "4ijVpnsKjuWkqm47fAnzGMVNvjpsgiAY6fTsXLKDyQiN",
-      "label": "fomo @pikachu34",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 5,
-      "fomo_pnl_30d_usd": 235759,
-      "fomo_trades_30d": 893
-    },
-    {
-      "address": "Hs67YJ6T4mjtZiSE3pSMgPbrqhPv589wNhcodyDnhZeD",
-      "label": "fomo @gtsb",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 7,
-      "fomo_pnl_30d_usd": 219986,
-      "fomo_trades_30d": 381
-    },
-    {
-      "address": "86SigDoVqkLHAhcnFJ4fsGhZYb6AowgVa18spwS813yw",
-      "label": "fomo @tibbiracer",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 10,
-      "fomo_pnl_30d_usd": 183204,
-      "fomo_trades_30d": 570
-    },
-    {
-      "address": "8yEwhVSDevVunWxBaWG6LjTwWJaGTFmKTQdwM1U1XQWH",
-      "label": "fomo @monke365",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 11,
-      "fomo_pnl_30d_usd": 170070,
-      "fomo_trades_30d": 355
-    },
-    {
-      "address": "Fz9hGeovLFZYvGmm1vKjVnpcCcTpLjzKpDVsjKgU8Qpo",
-      "label": "fomo @deliveryydriver",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 12,
-      "fomo_pnl_30d_usd": 153401,
-      "fomo_trades_30d": 321
-    },
-    {
-      "address": "2zMbF17gJigX58Z7Qr3D2gbAqRcB9wJ38sWT14AWrWZh",
-      "label": "fomo @0xstanczyk",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 13,
-      "fomo_pnl_30d_usd": 150293,
-      "fomo_trades_30d": 641
-    },
-    {
-      "address": "3eeN4MjpHDhDUEuRWovE2hiHtDTsxnkraLD8KnXexnZ1",
-      "label": "fomo @bushiyedie",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 14,
-      "fomo_pnl_30d_usd": 145302,
-      "fomo_trades_30d": 1439
-    },
-    {
-      "address": "GM9HgEEcCfsPC8XztzLQ1NKmZdpFP3fD4mf3pt393NAg",
-      "label": "fomo @0xlordy",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 15,
-      "fomo_pnl_30d_usd": 144699,
-      "fomo_trades_30d": 703
-    },
-    {
-      "address": "GbVvt6TCeJDZVuj7G3fJk7jwp5ber42LLDHCWAq8VFg2",
-      "label": "fomo @Edwardyyy",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 17,
-      "fomo_pnl_30d_usd": 134537,
-      "fomo_trades_30d": 76
-    },
-    {
-      "address": "Bi8QUu5ipUq89ujHgq4KFyQ4WXJ7ZzbvViqMN1Z7Nr28",
-      "label": "fomo @sky_link",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 19,
-      "fomo_pnl_30d_usd": 128071,
-      "fomo_trades_30d": 464
-    },
-    {
-      "address": "EbjLrkkiv7sAeePc8gkRLhnwZpiJKSxu7AECHa7DkRPR",
-      "label": "fomo @Befbunny",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 20,
-      "fomo_pnl_30d_usd": 119824,
-      "fomo_trades_30d": 128
-    },
-    {
-      "address": "3FhJkU5kUKdVx7FF8xoCq4gXoPn695Mfy2UBKn4uDxSE",
-      "label": "fomo @bigwarzeth",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 21,
-      "fomo_pnl_30d_usd": 118895,
-      "fomo_trades_30d": 2749
-    },
-    {
-      "address": "7p2y6ux64rm6w5C4E2mXzBSRN7TVNNKvVySzP3TAyDd6",
-      "label": "fomo @ogle",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 22,
-      "fomo_pnl_30d_usd": 109130,
-      "fomo_trades_30d": 2831
-    },
-    {
-      "address": "95oSnXLwqBbRJ8AbPuKqVDXLSro2sjAEyYs8G3uB1uR9",
-      "label": "fomo @CropLord",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 24,
-      "fomo_pnl_30d_usd": 99872,
-      "fomo_trades_30d": 383
-    },
-    {
-      "address": "99KshckN5LSKQECNnrHcWvxeV5REgqr6Qbva9oSYS2v3",
-      "label": "fomo @Bullieve",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 25,
-      "fomo_pnl_30d_usd": 99179,
-      "fomo_trades_30d": 161
-    },
-    {
-      "address": "9VqVJbk9EAgi46MrgW4Q8Bt8qDg9Kxa5HyV36vLhTPZJ",
-      "label": "fomo @pckiller",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 26,
-      "fomo_pnl_30d_usd": 97422,
-      "fomo_trades_30d": 91
-    },
-    {
-      "address": "CiYUJQcRRhZ1H8BcPgqQCH9DTxnadqzrfmaUFL99SB6q",
-      "label": "fomo @xbtDLN",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 28,
-      "fomo_pnl_30d_usd": 93655,
-      "fomo_trades_30d": 284
-    },
-    {
-      "address": "CYe6bppTSgAdyS7PYWjyzeu7Pbq95FTLmGPCd7iJwti7",
-      "label": "fomo @VAITOMARNOCUPIRANHAAA",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 29,
-      "fomo_pnl_30d_usd": 91849,
-      "fomo_trades_30d": 512
-    },
-    {
-      "address": "Dy64iRMu96gWkT4kGYtVzXuyqvthjmwcfNgbcMwQQM2J",
-      "label": "fomo @1bihbih",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 33,
-      "fomo_pnl_30d_usd": 84899,
-      "fomo_trades_30d": 272
-    },
-    {
-      "address": "14MKGysie5ZFeiwdWjzM3B86JV79PidtzeqHtB1mAG8t",
-      "label": "fomo @snail123x",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 34,
-      "fomo_pnl_30d_usd": 84597,
-      "fomo_trades_30d": 41
-    },
-    {
-      "address": "Hg8A8GkJL3ZLZfx6cKLG2m4G5Vn9JPibVzr1hEre6bt2",
-      "label": "fomo @mimskitty",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 35,
-      "fomo_pnl_30d_usd": 83235,
-      "fomo_trades_30d": 115
-    },
-    {
-      "address": "BSwR1N5Qfq4vX6ipQt4rgTDrQK4VCPBzK2KCqsPaFG4g",
-      "label": "fomo @SilkyAcuteStork",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 36,
-      "fomo_pnl_30d_usd": 79133,
-      "fomo_trades_30d": 371
-    },
-    {
-      "address": "7bQb1V2YxScLxJhcRoefLoZvmFSjHK5bFY2AmVqRNNNt",
-      "label": "fomo @wrld_sol",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 38,
-      "fomo_pnl_30d_usd": 74412,
-      "fomo_trades_30d": 2113
-    },
-    {
-      "address": "ATyszT5AMkMuh7pPdYUCdyqEWKG4TcJ8ZEtVbtvVqcNu",
-      "label": "fomo @salvino",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 39,
-      "fomo_pnl_30d_usd": 71534,
-      "fomo_trades_30d": 375
-    },
-    {
-      "address": "F2Dfy6eRnxWKGiELJMQXE19JRwWBxWKFdnEZzu9K4rcd",
-      "label": "fomo @brokeSzn",
-      "added": "2026-12-17",
-      "fomo_rank_30d_spot": 40,
-      "fomo_pnl_30d_usd": 71383,
-      "fomo_trades_30d": 649
-    }
-  ],
+  "wallets": [],
   "audit": {
     "days": 90,
     "max_transactions_per_wallet": 3000,
@@ -240,5 +23,48 @@
     "brl_per_usdt_fallback": 5.5
   },
   "poll_seconds": 30,
-  "rpc_min_interval_seconds": 0.15
+  "rpc_min_interval_seconds": 0.15,
+  "_doc_wallets": "Carteiras Solana para a rota on-chain. Vazio: a fomo esconde as carteiras reais (ver docs/COPY_TRADE.md).",
+  "fomo": {
+    "traders": [
+      "ThePumponomics",
+      "niuniu255431",
+      "pikachu34",
+      "gtsb",
+      "tibbiracer",
+      "monke365",
+      "deliveryydriver",
+      "0xstanczyk",
+      "bushiyedie",
+      "0xlordy",
+      "Edwardyyy",
+      "sky_link",
+      "Befbunny",
+      "bigwarzeth",
+      "ogle",
+      "CropLord",
+      "Bullieve",
+      "pckiller",
+      "xbtDLN",
+      "VAITOMARNOCUPIRANHAAA",
+      "1bihbih",
+      "snail123x",
+      "mimskitty",
+      "SilkyAcuteStork",
+      "wrld_sol",
+      "salvino",
+      "brokeSzn"
+    ],
+    "poll_seconds": 60,
+    "port": 8765,
+    "audit": {
+      "min_closed_trades": 20,
+      "min_visible_trades": 10,
+      "min_profit_factor": 1.5,
+      "min_win_rate": 0.4,
+      "min_median_hold_minutes": 10,
+      "max_median_hold_hours": 72,
+      "max_top_trade_share": 0.5
+    }
+  }
 }

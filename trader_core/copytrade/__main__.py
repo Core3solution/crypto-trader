@@ -3,6 +3,7 @@
     python -m trader_core.copytrade auditar          # histórico on-chain das carteiras da config
     python -m trader_core.copytrade vigiar           # loop: detecta swaps e simula (Ctrl+C para parar)
     python -m trader_core.copytrade relatorio        # reescreve journal/copy/ULTIMO.md
+    python -m trader_core.copytrade ponte            # recebe os trades da fomo da sua aba logada
 
 Roda no seu computador: a nuvem do Claude não alcança RPC Solana nem DexScreener.
 """
@@ -140,6 +141,35 @@ def _save(book: CopyBook, cursors: dict, now: datetime, brl: float, followed: in
     (JOURNAL / "ULTIMO.md").write_text(render(book, now, brl, followed), encoding="utf-8")
 
 
+def enrich(sw, rpc, safety_cache: dict):
+    """Preço/liquidez na DexScreener e, para compras, checagem on-chain do token."""
+    market = pick_market(sources.dexscreener_pairs([sw.mint]), sw.mint)
+    safety = None
+    if sw.side == "buy" and market is not None:
+        if sw.mint not in safety_cache:
+            try:
+                safety_cache[sw.mint] = safety_from_rpc(rpc.mint_info(sw.mint), rpc.largest_accounts(sw.mint),
+                                                        rpc.supply(sw.mint), market.liquidity_base)
+            except Exception as e:  # checagem falhou = token não passa
+                _log(f"checagem do token {sw.mint[:6]} falhou: {e}")
+                safety_cache[sw.mint] = None
+        safety = safety_cache[sw.mint]
+    return market, safety
+
+
+def mark_open(book: CopyBook) -> None:
+    mints = sorted({p.mint for p in book.open()})
+    if not mints:
+        return
+    prices: dict = {}
+    for p in sources.dexscreener_pairs(mints):
+        m = pick_market([p], p.get("baseToken", {}).get("address"))
+        if m and (m.mint not in prices or m.liquidity_usd > prices[m.mint][1]):
+            prices[m.mint] = (m.price_usd, m.liquidity_usd)
+    for ev in book.mark({k: v[0] for k, v in prices.items()}, _now()):
+        _log(ev)
+
+
 def cmd_vigiar(cfg: dict, args) -> int:
     limits = load_limits(ROOT / "config" / "limits.json")
     rpc = _rpc(cfg)
@@ -173,29 +203,10 @@ def cmd_vigiar(cfg: dict, args) -> int:
                     sw = parse_swap(rpc.transaction(s["signature"]), addr)
                     if sw is None:
                         continue
-                    market = pick_market(sources.dexscreener_pairs([sw.mint]), sw.mint)
-                    safety = None
-                    if sw.side == "buy" and market is not None:
-                        if sw.mint not in safety_cache:
-                            try:
-                                safety_cache[sw.mint] = safety_from_rpc(
-                                    rpc.mint_info(sw.mint), rpc.largest_accounts(sw.mint),
-                                    rpc.supply(sw.mint), market.liquidity_base)
-                            except Exception as e:  # checagem falhou = token não passa
-                                _log(f"checagem do token {sw.mint[:6]} falhou: {e}")
-                                safety_cache[sw.mint] = None
-                        safety = safety_cache[sw.mint]
+                    market, safety = enrich(sw, rpc, safety_cache)
                     for ev in book.on_swap(sw, market, safety, _now(), sol_usd):
                         _log(ev)
-            mints = sorted({p.mint for p in book.open()})
-            if mints:
-                prices = {}
-                for p in sources.dexscreener_pairs(mints):
-                    m = pick_market([p], p.get("baseToken", {}).get("address"))
-                    if m and (m.mint not in prices or m.liquidity_usd > prices[m.mint][1]):
-                        prices[m.mint] = (m.price_usd, m.liquidity_usd)
-                for ev in book.mark({k: v[0] for k, v in prices.items()}, _now()):
-                    _log(ev)
+            mark_open(book)
             _save(book, cursors, _now(), brl, len(wallets))
         except Exception as e:
             _log(f"erro no ciclo (segue no próximo): {e}")
@@ -226,8 +237,13 @@ def main(argv: list[str] | None = None) -> int:
     v.add_argument("--incluir-reprovadas", action="store_true")
     v.add_argument("--ciclos", type=int, default=0, help="para depois de N ciclos (0 = sem fim)")
     sub.add_parser("relatorio")
+    po = sub.add_parser("ponte", help="recebe os trades da fomo lidos na sua aba logada e simula")
+    po.add_argument("--incluir-reprovados", action="store_true")
     args = ap.parse_args(argv)
     cfg = json.loads(CFG.read_text(encoding="utf-8"))
+    if args.cmd == "ponte":
+        from .ponte import run
+        return run(cfg, args)
     return {"auditar": cmd_auditar, "vigiar": cmd_vigiar, "relatorio": cmd_relatorio}[args.cmd](cfg, args)
 
 

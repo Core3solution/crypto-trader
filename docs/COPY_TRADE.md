@@ -1,4 +1,23 @@
-# Copy trade das carteiras da fomo (somente papel)
+# Copy trade dos traders da fomo (somente papel)
+
+> **Atualização 17/12/2026, rota em uso: ponte da fomo.** A fomo esconde as carteiras reais
+> (os endereços do perfil e dos trades não existem na Solana; conferido no Solscan), então
+> não dá para vigiar os traders pela blockchain. Por decisão do Gustavo, os sinais vêm da
+> própria API de trades da fomo, lida na aba logada dele:
+>
+> 1. `python -m trader_core.copytrade ponte` (servidor local em 127.0.0.1:8765).
+> 2. Numa aba da fomo.family logada, cole `scripts/fomo_poller.js` no console (F12). Se o
+>    Chrome perguntar sobre acesso à rede local, permita. Deixe a aba aberta.
+> 3. A cada 60 s a aba lê os trades spot de cada trader de `config/copy_trade.json → fomo.traders`
+>    e manda para a ponte. Na primeira leitura do dia a ponte audita os trades fechados que a
+>    fomo mostra (só os 20 mais recentes; regras em `fomo.audit`, inclusive mediana de hold até
+>    72 h). Compra nova de trader aprovado vira posição nos livros sombra e gate; venda do
+>    líder fecha. Resultado em `journal/copy/ULTIMO.md` e `journal/copy/AUDITORIA_FOMO.md`.
+>
+> O login da fomo fica só no navegador (a fomo renova sozinha) e nunca é salvo em arquivo.
+> Limitações: só funciona com a aba aberta; atraso de até ~1-2 min; auditoria com no máximo
+> 20 trades por trader. A rota on-chain abaixo continua no código para carteiras públicas.
+
 
 O fomo.family não tem API nem cópia automática. Ele serve só para **descobrir** traders.
 Tudo o mais é feito por este projeto, com dados públicos da blockchain, e **nenhuma ordem
