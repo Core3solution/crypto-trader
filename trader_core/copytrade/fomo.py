@@ -115,57 +115,15 @@ def merge_wallets(cfg: dict, found: list[dict]) -> int:
     return added
 
 
-CHROME_PATHS = [
-    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/usr/bin/google-chrome",
-]
-
-
-def find_real_browser() -> str | None:
-    env = os.environ.get("BROWSER_PATH")
-    if env:
-        return env
-    local = os.environ.get("LOCALAPPDATA")
-    extra = [os.path.join(local, "Google", "Chrome", "Application", "chrome.exe")] if local else []
-    return next((c for c in extra + CHROME_PATHS if os.path.exists(c)), None)
-
-
-def launch_real_browser(port: int) -> None:
-    """Abre o Chrome/Edge instalado como um navegador comum (sem automação), com porta de
-    depuração local. O Google aceita o login nele; o Playwright só se conecta depois."""
-    import subprocess
-    exe = find_real_browser()
-    if not exe:
-        raise SystemExit("Não achei Chrome nem Edge. Informe o caminho em BROWSER_PATH.")
-    profile = ROOT / ".fomo-profile-real"
-    subprocess.Popen([exe, f"--remote-debugging-port={port}", "--remote-debugging-address=127.0.0.1",
-                      f"--user-data-dir={profile}", "--no-first-run", HOME])
-
-
-def collect(max_traders: int, headless: bool, wait_minutes: float = 0, real_port: int = 0) -> list[dict]:
+def collect(max_traders: int, headless: bool, wait_minutes: float = 0) -> list[dict]:
     from playwright.sync_api import sync_playwright
 
     found: list[dict] = []
     with sync_playwright() as p:
-        if real_port:
-            launch_real_browser(real_port)
-            print("\nAbri o seu Chrome/Edge normal numa janela nova. Faça o login na fomo NELA.")
-            if not wait_minutes:
-                input("Quando estiver logado e com o ranking na tela, volte aqui e aperte Enter... ")
-            else:
-                time.sleep(5)
-            browser = p.chromium.connect_over_cdp(f"http://127.0.0.1:{real_port}")
-            ctx = browser.contexts[0]
-        else:
-            ctx = p.chromium.launch_persistent_context(str(PROFILE_DIR), headless=headless,
-                                                       executable_path=os.environ.get("CHROMIUM_PATH") or None,
-                                                       viewport={"width": 1280, "height": 900})
-        page = next((pg for pg in ctx.pages if "fomo.family" in pg.url), None) or \
-            (ctx.pages[0] if ctx.pages else ctx.new_page())
+        ctx = p.chromium.launch_persistent_context(str(PROFILE_DIR), headless=headless,
+                                                   executable_path=os.environ.get("CHROMIUM_PATH") or None,
+                                                   viewport={"width": 1280, "height": 900})
+        page = ctx.pages[0] if ctx.pages else ctx.new_page()
         seen_api: dict[str, str] = {}
 
         def on_response(resp):
@@ -177,8 +135,7 @@ def collect(max_traders: int, headless: bool, wait_minutes: float = 0, real_port
                 pass
 
         page.on("response", on_response)
-        if not real_port:
-            page.goto(HOME)
+        page.goto(HOME)
         print("\n1) Na janela que abriu, faça login na fomo (Google ou Apple), se ainda não estiver logado.")
         print("2) Abra o RANKING (leaderboard) no período que quiser (ex.: 30 dias) e role até ver os traders.")
         if wait_minutes:
@@ -193,13 +150,8 @@ def collect(max_traders: int, headless: bool, wait_minutes: float = 0, real_port
                 if len(profile_links(hrefs)) >= 5:
                     page.wait_for_timeout(3000)
                     break
-        elif not real_port:
+        else:
             input("3) Quando o ranking estiver na tela, volte aqui e aperte Enter... ")
-        if real_port:   # recarrega para capturar as respostas da API do ranking
-            page = next((pg for pg in ctx.pages if "fomo.family" in pg.url), page)
-            page.on("response", on_response)
-            page.reload()
-            page.wait_for_timeout(4000)
         for _ in range(10):  # rola para carregar mais linhas
             page.mouse.wheel(0, 4000)
             page.wait_for_timeout(600)
@@ -220,10 +172,7 @@ def collect(max_traders: int, headless: bool, wait_minutes: float = 0, real_port
             if addrs:
                 found.append({"handle": handle, "profile": url, "address": addrs[0],
                               "rank": i, "outros_enderecos": addrs[1:4]})
-        if real_port:
-            browser.close()   # só desconecta; a janela do Chrome continua aberta
-        else:
-            ctx.close()
+        ctx.close()
     have = {f["address"] for f in found}
     for addr, handle in seen_api.items():   # endereços completos vistos nas respostas da API
         if addr not in have:
@@ -237,11 +186,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--aplicar", action="store_true", help="grava as carteiras em config/copy_trade.json")
     ap.add_argument("--esperar", type=float, default=0,
                     help="em vez de Enter, espera até N minutos o ranking aparecer na janela")
-    ap.add_argument("--navegador-real", action="store_true",
-                    help="usa o Chrome/Edge instalado (o Google recusa login no Chromium automatizado)")
     ap.add_argument("--headless", action="store_true", help="sem janela (só depois do primeiro login)")
     args = ap.parse_args(argv)
-    found = collect(args.max, args.headless, args.esperar, 9222 if args.navegador_real else 0)
+    found = collect(args.max, args.headless, args.esperar)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(found, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"\n{len(found)} carteiras salvas em {OUT.relative_to(ROOT)}")
