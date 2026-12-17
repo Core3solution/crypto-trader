@@ -12,7 +12,8 @@
   const API = 'https://prod-api.fomo.family';
   const get = (u) => fetch(u, { credentials: 'include' });
   const keep = ['id', 'tokenAddress', 'networkId', 'createdAt', 'updatedAt', 'closedAt', 'sumSwapOpen', 'sumSwapClosed',
-    'avgEntryPrice', 'avgExitPrice', 'displayAvgEntryPriceUsd', 'displayAvgExitPriceUsd', 'realizedPnlUsd', 'totalCostBasis'];
+    'avgEntryPrice', 'avgExitPrice', 'displayAvgEntryPriceUsd', 'displayAvgExitPriceUsd', 'realizedPnlUsd', 'totalCostBasis',
+    'sumTransferIn', 'avgTransferInPrice', 'isExternallyReceived'];
   const slim = (items) => (items || []).map((x) => ({ trade: Object.fromEntries(keep.map((k) => [k, x.trade?.[k]])) }));
   const save = (obj) => {
     const a = document.createElement('a');
@@ -22,7 +23,7 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   };
   const ids = {};
-  for (const w of ['30d', '7d', 'all', '24h']) {
+  for (const w of ['30d', '7d', '24h']) {
     const r = await get(`${API}/v2/leaderboard/${w}?tradeType=spot`);
     if (!r.ok) continue;
     for (const u of (await r.json()).responseObject?.leaderboard || []) if (TRADERS.includes(u.userHandle)) ids[u.userHandle] ??= u.id;

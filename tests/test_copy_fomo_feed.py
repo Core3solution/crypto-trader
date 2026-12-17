@@ -58,11 +58,18 @@ def test_audit_from_fomo_closed_trades():
     assert not res.passed and len(res.reasons) >= 2
 
 
-def test_transfer_in_is_not_a_buy_and_loser_has_no_lucky_trade_reason():
+def test_paid_transfer_in_is_a_buy_but_external_receipt_is_not():
     snap, _ = diff("l", None, [])
-    t = parse_trades({"activeTrades": [raw("cccc3333", T0, open_tok=0)]})
-    _, ev = diff("l", snap, t)
-    assert ev == []
+    paid = raw("cccc3333", T0, open_tok=0)
+    paid["trade"].update(sumTransferIn=5000.0, avgTransferInPrice=0.04, isExternallyReceived=False,
+                         avgEntryPrice=None, displayAvgEntryPriceUsd=None)
+    ext = raw("dddd4444", T0, open_tok=0, mint="7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU")
+    ext["trade"].update(sumTransferIn=5000.0, avgTransferInPrice=0.04, isExternallyReceived=True)
+    _, ev = diff("l", snap, parse_trades({"activeTrades": [paid, ext]}))
+    assert len(ev) == 1 and ev[0].quote_amount == pytest.approx(200)
+
+
+def test_loser_has_no_lucky_trade_reason():
     losers = [raw(f"{i:08x}", T0 - timedelta(days=i), T0 - timedelta(days=i) + timedelta(hours=5), pnl=-100)
               for i in range(1, 16)]
     res = audit_fomo("x", parse_trades({"closedTrades": losers}), 54, CRIT, 150)

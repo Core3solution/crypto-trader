@@ -44,6 +44,8 @@ class FomoTrade:
     closed: datetime | None
     open_tokens: float       # tokens comprados por swap (sumSwapOpen; não é USD)
     closed_tokens: float     # tokens vendidos por swap (sumSwapClosed)
+    bought_in_tokens: float  # tokens que entraram por transferência paga (compra pelo app), sem os recebidos de fora
+    transfer_price: float
     entry_price: float       # preço médio de entrada em USD
     exit_price: float
     realized_pnl_usd: float
@@ -66,6 +68,8 @@ def parse_trades(response_object: dict) -> list[FomoTrade]:
         out.append(FomoTrade(
             id=tid, mint=mint, opened=opened, updated=updated or opened, closed=_ts(t.get("closedAt")),
             open_tokens=_num(t.get("sumSwapOpen")), closed_tokens=_num(t.get("sumSwapClosed")),
+            bought_in_tokens=0.0 if t.get("isExternallyReceived") else _num(t.get("sumTransferIn")),
+            transfer_price=_num(t.get("avgTransferInPrice")),
             entry_price=_num(t.get("displayAvgEntryPriceUsd") or t.get("avgEntryPrice")),
             exit_price=_num(t.get("displayAvgExitPriceUsd") or t.get("avgExitPrice")),
             realized_pnl_usd=_num(t.get("realizedPnlUsd")), cost_basis_usd=_num(t.get("totalCostBasis")),
@@ -76,7 +80,9 @@ def parse_trades(response_object: dict) -> list[FomoTrade]:
 def diff(leader: str, prev: dict[str, dict] | None, trades: list[FomoTrade]) -> tuple[dict[str, dict], list[Swap]]:
     """Compara com a leitura anterior. Na primeira leitura só guarda a base (não copia o passado).
 
-    Compra nova = trade que não existia antes, com compra por swap (não transferência).
+    Compra nova = trade que não existia antes, com compra por swap ou por transferência paga
+    (a fomo registra parte das compras feitas pelo app como transferência com preço);
+    tokens recebidos de fora (isExternallyReceived) não contam.
     Venda = sumSwapClosed (tokens vendidos) aumentou. Valores em USD = tokens x preço médio.
     Recompras dentro do mesmo trade são ignoradas (o livro já copia a primeira entrada).
     """
@@ -87,10 +93,11 @@ def diff(leader: str, prev: dict[str, dict] | None, trades: list[FomoTrade]) -> 
     for t in trades:
         before = prev.get(t.id)
         if before is None:
-            if t.open_tokens > 0 and t.entry_price > 0:
+            tokens = t.open_tokens or t.bought_in_tokens
+            price = t.entry_price or t.transfer_price
+            if tokens > 0 and price > 0:
                 events.append(Swap(wallet=leader, signature=f"fomo:{t.id}:buy", ts=t.opened, mint=t.mint,
-                                   side="buy", token_amount=t.open_tokens, quote="USD",
-                                   quote_amount=t.open_tokens * t.entry_price))
+                                   side="buy", token_amount=tokens, quote="USD", quote_amount=tokens * price))
             continue
         sold = t.closed_tokens - before["closed"]
         if sold > EPS * max(1.0, t.closed_tokens):
