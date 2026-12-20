@@ -1,0 +1,16 @@
+Validação 2025-01..2026-06, payout 85%, empate 54,05%
+
+F1 ETH 1m rompe240 Binária      13.9/dia  acerto 0.572  Wilson 0.561  >2bp 0.536  EV/US$1 +0.058
+F2 ETH 1m rompe240 Blitz 5      16.7/dia  acerto 0.565  Wilson 0.554  >2bp 0.516  EV/US$1 +0.044
+F3 ETH 5m Keltner Binária       11.7/dia  acerto 0.556  Wilson 0.544  >2bp 0.523  EV/US$1 +0.028
+F6 BTC 15m rompe20 Binária       6.9/dia  acerto 0.566  Wilson 0.550  >2bp 0.513  EV/US$1 +0.047
+F9 SOL 5m rompe240 Binária       4.3/dia  acerto 0.565  Wilson 0.545  >2bp 0.545  EV/US$1 +0.046
+z15 ETH Binária                  7.2/dia  acerto 0.573  Wilson 0.558  >2bp 0.541  EV/US$1 +0.061
+
+Todas as regras Binária juntas (cada regra 1 aposta por vez): 44.1 apostas/dia, acerto 0.566 (Wilson 0.560), EV +0.048 por US$1, máx. abertas juntas 5, resultado diário com US$1/aposta: média +2.10, pior dia -22.80, dias negativos 38%
+
+Sem duplicar a mesma aposta (mesmo ativo, minuto e direção): 40.9 apostas/dia, acerto 0.566 (Wilson 0.559), EV +0.047 por US$1, máx. abertas juntas 5, resultado diário com US$1/aposta: média +1.93, pior dia -18.60, dias negativos 38%
+
+Uma aposta por vez por ativo (ETH, BTC, SOL em paralelo): 31.1 apostas/dia, acerto 0.566 (Wilson 0.559), EV +0.047 por US$1, máx. abertas juntas 3, resultado diário com US$1/aposta: média +1.47, pior dia -13.65, dias negativos 40%
+
+Pares de apostas abertas juntas em ativos diferentes: 4582; os dois iguais (ganham/perdem juntos) 70%
