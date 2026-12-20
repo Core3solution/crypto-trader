@@ -15,3 +15,13 @@ Scripts (rodar nesta pasta, com os .npy ao lado):
 Resultado: reversão após RSI(14) de 1 min < 20 ou > 80, vencimento 15 min, acerta 56-59% em ETH em 2024, 2025 e 2026,
 mas o ganho médio no à vista é ~0,5 bp (taxa ~20 bp) e um viés de 2 bp na cotação derruba o acerto abaixo do empate.
 Binárias são irregulares no Brasil (CVM). Conclusão: não operar; no máximo acompanhar em papel.
+
+## Acompanhamento em papel (desde 2026-12-20 04:00 UTC)
+
+Gustavo aprovou acompanhar o sinal de ETH sem conta e sem dinheiro, simulando o payout de 80% da IQ Option.
+Código congelado em `trader_core/binarias_papel.py` (testes em `tests/test_binarias_papel.py`). Rodada diária:
+
+    python -m trader_core.binarias_papel --out /mnt/project-files/crypto-trader/paper/binarias
+
+Leitura: 300 apostas (~2,5 meses) para a primeira avaliação e 1.000 para a decisão. Passa só se o limite inferior
+do intervalo de 95% ficar acima de 55,6%. Conferência: rodando o mesmo código em 2025 dá 58,0% em 1.456 apostas.
