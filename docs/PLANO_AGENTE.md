@@ -289,3 +289,11 @@ get_json_falso(respostas: dict) -> get_json(url, params=None)   # chaves = trech
 - Ficam por conta de `executar_demo`: trava, `limits.mode`/`allow_short`, preço além do stop/alvo, notional mínimo da corretora.
 - Sinal sem cotação vem com `motivos == ("sem cotação",)` e cotação zerada (`fonte == "indisponivel"`): a CLI não mostra esses zeros como preço.
 - Rodar `oportunidades` várias vezes repete propostas no diário.
+
+## Onda 4 pronta: notas da execução para a CLI
+
+- `ResultadoExecucao.enviado=True` significa que a compra foi ou PODE ter sido aceita: mostre sempre os `motivos`.
+- `executar_demo` exige cotação com `fonte == "demo"` (vinda de `CorretoraDemo.cotar`). `propor` aceita cotação pública.
+- `acompanhar` devolve frases também para posições que seguem abertas.
+- Trade aberto sem proteção é vendido a mercado pelo `acompanhar` (não há nova tentativa de OCO).
+- Não apague `journal/agente.sqlite` depois de enviar ordens à demo: os ids `ag-N` voltariam a se repetir.
