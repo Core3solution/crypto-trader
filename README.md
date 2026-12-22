@@ -24,6 +24,30 @@ tudo roda na Binance Spot Demo até cumprir os critérios de
 - [ ] Fase 4: simulação ao vivo (≥ 100 trades)
 - [ ] Fase 5: revisão de código e métricas
 
+## Agente de oportunidades
+
+Agente de compras à vista, só na Binance Spot Demo. O Claude escolhe o símbolo, e o código calcula preço, tamanho, stop e alvo. Comandos (opções globais como `--json` e `--sem-rede` vêm antes do comando):
+
+| Comando | O que faz |
+|---|---|
+| `python -m trader_core.agente estudar` | Mostra dólar, Selic, IPCA, regime do BTC e resumos de estudo. |
+| `python -m trader_core.agente varrer` | Lista os sinais do último candle fechado. |
+| `python -m trader_core.agente analisar BTCUSDT` | Monta a ficha de uma moeda. |
+| `python -m trader_core.agente oportunidades` | Aplica os quatro critérios e lista o que é viável. |
+| `python -m trader_core.agente propor BTCUSDT` | Avalia a proposta, sem enviar ordem. |
+| `python -m trader_core.agente executar-demo BTCUSDT --confirmo-ordem-demo` | Envia a ordem à Binance Demo, só se aprovada. |
+| `python -m trader_core.agente acompanhar` | Confere e fecha posições na demo. |
+| `python -m trader_core.agente pausar "motivo"` | Bloqueia novas entradas. |
+| `python -m trader_core.agente retomar` | Libera novas entradas. |
+| `python -m trader_core.agente revisar` | Mostra os resultados a partir do diário. |
+
+**Hoje a resposta esperada é "Nenhuma oportunidade".** A única estratégia registrada está em papel, com 0 de 30 trades exigidos. Sem essa evidência, nenhuma ordem vai à demo.
+
+- Guia para o dono do projeto: [docs/AGENTE.md](docs/AGENTE.md)
+- Plano de construção: [docs/PLANO_AGENTE.md](docs/PLANO_AGENTE.md)
+
+Skills de terceiros (auditoria de backtest, análise de regime e checagem de dados) estão descritas em [.claude/skills/TERCEIROS.md](.claude/skills/TERCEIROS.md), com as ressalvas de cada uma.
+
 ## Rodar os testes
 
 ```bash

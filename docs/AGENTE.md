@@ -30,14 +30,14 @@ Você conversa com o Claude em linguagem normal. O Claude escolhe o comando. A c
 | "Apareceu algum sinal?" | Procura sinais no último dia fechado. | `varrer` |
 | "O que você acha do Bitcoin agora?" | Mostra a ficha da moeda. | `analisar BTCUSDT` |
 | "Quais são as oportunidades de hoje?" | Lista o que passou nos quatro critérios. | `oportunidades` |
-| "Monta a proposta para o Ethereum." | Avalia e anota a proposta, sem enviar ordem. | `propor ETHUSDT` |
+| "Monta a proposta para o Ethereum." | Avalia a proposta, sem enviar ordem. Anota no diário só quando há sinal. | `propor ETHUSDT` |
 | "Pode enviar a ordem demo de Ethereum." | Refaz todas as contas e envia, se aprovado. | `executar-demo ETHUSDT --confirmo-ordem-demo` |
 | "Como estão minhas posições?" | Confere e fecha o que bateu stop, alvo ou prazo. | `acompanhar` |
 | "Pare de abrir operações." | Liga a trava de pausa. | `pausar "motivo"` |
 | "Pode voltar a operar." | Desliga a trava. | `retomar` |
-| "Como foram os resultados?" | Faz a revisão a partir do diário. | `revisar` |
+| "Como foram os resultados?" | Faz a revisão a partir do diário. Pode começar em uma data. | `revisar [--desde AAAA-MM-DD]` |
 
-Há duas opções extras. `--json` devolve a resposta em formato para programas. `--sem-rede`, escrito antes do comando, usa só os dados já salvos no computador, que podem estar velhos.
+Há três opções extras, todas escritas antes do comando. `--json` devolve a resposta em formato para programas. `--sem-rede` usa só os dados já salvos no computador, que podem estar velhos; não vale para `executar-demo` nem `acompanhar`. `--brl-por-usdt X` informa a cotação do dólar que congela o capital; só vale na primeira vez, quando a conta de teste é iniciada.
 
 Nenhum comando aceita preço, quantidade, stop ou alvo. O código calcula tudo. Isso evita erro de digitação e decisão por impulso.
 
@@ -74,7 +74,7 @@ Se os números não passarem, não há ordem. Essa também é uma conclusão vá
 
 ## Onde ficam o diário e a trava
 
-- **Diário:** `journal/agente.sqlite`. Guarda propostas, trades e eventos. Não apague: é dele que saem o saldo simulado e a revisão.
+- **Diário:** `journal/agente.sqlite`. Guarda propostas, trades e eventos. Não apague: é dele que saem o saldo simulado e a revisão. Depois de enviar ordens à demo, apagar o diário é ainda pior, porque os números de identificação das ordens voltariam a se repetir.
 - **Trava:** `journal/PAUSADO`. Enquanto esse arquivo existir, nenhuma compra nova é aberta. As saídas continuam funcionando. Para desligar, peça "pode voltar a operar".
 
 ## O que só pode ser testado no seu computador

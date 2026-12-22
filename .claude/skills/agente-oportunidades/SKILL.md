@@ -22,11 +22,21 @@ Antes de agir, siga `CLAUDE.md` e `docs/RISCO_E_MONITORAMENTO.md`. O guia para o
 ## Como chamar
 
 ```bash
-python -m trader_core.agente <comando> [--json]
-python -m trader_core.agente --sem-rede <comando>   # usa só o cache local
+python -m trader_core.agente [--json] [--sem-rede] [--brl-por-usdt X] <comando> [argumentos]
 ```
 
-O símbolo é escrito sem barra, por exemplo `BTCUSDT`. Use `--json` quando precisar ler campos com precisão. Com `--sem-rede`, avise o usuário de que os dados podem estar velhos.
+- As opções globais vêm antes do comando. Depois do comando, a CLI recusa com código 2.
+- `--json`: saída em JSON, para ler campos com precisão.
+- `--sem-rede`: usa só o cache local. Não vale para `executar-demo` nem `acompanhar`, que recusam o uso com código 2. Em `analisar` e `propor`, a ficha sai sem preço. Avise o usuário de que os dados podem estar velhos.
+- `--brl-por-usdt X`: cotação do dólar que congela o capital. Só vale na primeira vez, quando a conta de teste é iniciada. Depois disso é ignorada com aviso.
+
+O símbolo é escrito sem barra, por exemplo `BTCUSDT`.
+
+Códigos de saída:
+
+- 0: ok. Inclui "Nenhuma oportunidade", que é um resultado normal.
+- 1: erro, ordem enviada com ressalva, ou posição sem proteção no acompanhamento.
+- 2: uso incorreto ou falta de `--confirmo-ordem-demo`.
 
 ## Ciclo diário recomendado
 
@@ -36,7 +46,7 @@ O candle diário fecha às 00:00 UTC (21:00 em Brasília). Rode o ciclo depois d
 2. `estudar`: veja o contexto.
 3. `varrer`: veja os sinais do último candle fechado.
 4. `oportunidades`: veja o que passa nos quatro critérios.
-5. Só então use `propor SIMBOLO`, para um símbolo que apareceu como aprovado.
+5. Só então use `propor SIMBOLO`, para um símbolo que apareceu como aprovado. O `propor` anota no diário só quando há sinal.
 
 Se `oportunidades` não aprovar nada, o ciclo termina aí. Informe o resultado e os motivos.
 
@@ -48,12 +58,12 @@ Se `oportunidades` não aprovar nada, o ciclo termina aí. Informe o resultado e
 | `varrer` | Procura sinais das estratégias registradas no último candle fechado. | Depois de `estudar`. |
 | `analisar SIMBOLO` | Monta a ficha da moeda com preço, spread, volume e, se houver sinal, stop, alvo e R:R. | Quando o usuário perguntar sobre uma moeda. |
 | `oportunidades` | Aplica os quatro critérios aos sinais e ordena os aprovados (no máximo 3). | Para responder o que há de viável hoje. |
-| `propor SIMBOLO` | Avalia a proposta e registra no diário. Não envia ordem. | Depois de `oportunidades`. |
-| `executar-demo SIMBOLO --confirmo-ordem-demo` | Recalcula tudo e, se aprovado, envia a compra e a proteção à Binance Demo. | Só com pedido explícito do usuário na conversa atual. |
-| `acompanhar` | Confere o diário contra a corretora e fecha por stop, alvo ou tempo. | Com posição aberta, todo dia, e depois de qualquer erro de ordem. |
+| `propor SIMBOLO` | Avalia a proposta. Não envia ordem. Anota no diário só quando há sinal. | Depois de `oportunidades`. |
+| `executar-demo SIMBOLO --confirmo-ordem-demo` | Recalcula tudo e, se aprovado, envia a compra e a proteção à Binance Demo. Sempre mostra os motivos. | Só com pedido explícito do usuário na conversa atual. |
+| `acompanhar` | Confere o diário contra a corretora e fecha por stop, alvo ou tempo. Se a ordem foi "enviada", pode ter sido aceita: rode este comando. | Com posição aberta, todo dia, e depois de qualquer erro de ordem. |
 | `pausar "motivo"` | Liga a trava e bloqueia novas entradas. | Quando o usuário pedir ou quando algo parecer errado. |
 | `retomar` | Desliga a trava. | Só quando o usuário pedir. |
-| `revisar` | Resume os resultados e a qualidade das propostas a partir do diário. | Na revisão semanal ou quando o usuário pedir. |
+| `revisar [--desde AAAA-MM-DD]` | Resume os resultados e a qualidade das propostas a partir do diário. Com `--desde`, considera só a partir dessa data. | Na revisão semanal ou quando o usuário pedir. |
 
 ## Como ler a saída
 
@@ -69,6 +79,7 @@ Cada avaliação informa em qual critério a proposta foi eliminada. A ordem é 
 - Aprovada é a avaliação sem critério eliminatório.
 - "Nenhuma oportunidade" é um resultado correto. Pode significar que não houve sinal, que os dados estavam velhos, que o sinal era de venda a descoberto ou que tudo foi eliminado. Diga qual desses casos aconteceu, com base na saída.
 - Sinal marcado como não executável não vira ordem.
+- `executar-demo` sempre mostra os motivos. "Enviada" pode significar "pode ter sido aceita": nesse caso rode `acompanhar`.
 - Hoje a única estratégia registrada está em papel, com 0 de 30 trades. O esperado é nenhuma aprovação no critério 1.
 
 ## Regras invioláveis
@@ -83,6 +94,7 @@ Cada avaliação informa em qual critério a proposta foi eliminada. A ordem é 
 8. `acompanhar` e as saídas nunca são bloqueados, nem pela trava nem pelo controle de risco. A trava vale só para entradas.
 9. O envio de ordens demo só funciona no PC do usuário. A nuvem recebe HTTP 451 da Binance. Não tente contornar com proxy ou outro endereço.
 10. Em erro incerto de ordem, rode `acompanhar` antes de qualquer nova tentativa. A ordem pode ter chegado à corretora. Não repita `executar-demo` sem essa conferência.
+11. Não apague `journal/agente.sqlite` depois de enviar ordens à demo. Os ids `ag-N` voltariam a se repetir.
 
 ## O que responder ao usuário
 
