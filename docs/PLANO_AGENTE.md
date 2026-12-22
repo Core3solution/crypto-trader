@@ -280,3 +280,12 @@ get_json_falso(respostas: dict) -> get_json(url, params=None)   # chaves = trech
 - Frames: `frames[intervalo][simbolo]`, coluna `ts` com fuso UTC, carregados desde `entrada.historico_desde`, com `BTCUSDT` presente no intervalo quando há regime. Uma linha além do último candle fechado invalida o frame.
 - `ficha.montar(simbolo, cotacao, sinal, entrada_reg, limits)` já gera os avisos (spread, volume, não executável, preço além do stop/alvo, sem estimativa de acerto).
 - A CLI lê `ESTUDOS_DIR` do ambiente (depois de `broker.load_env()`), sem imprimir outras variáveis.
+
+## Onda 3 pronta: notas da seleção para execução e CLI
+
+- `selecionar` grava uma linha em `propostas` por sinal a cada chamada e não devolve o id. Não chame `registrar_avaliacao` de novo. Para o `proposta_id`: `SELECT id FROM propostas WHERE estrategia_id=? AND simbolo=? AND candle_ts=? ORDER BY id DESC LIMIT 1` (`candle_ts` = `sinal.candle_ts.isoformat()`).
+- Em `executar_demo`, passe só o sinal do símbolo pedido e a cotação da demo. Aprovada = `eliminada_no_criterio is None`; tamanho em `veredito.sizing`.
+- `selecionar` não altera o `estado` nem o pico: monte com `diario.estado_da_conta` e chame `diario.atualizar_pico`.
+- Ficam por conta de `executar_demo`: trava, `limits.mode`/`allow_short`, preço além do stop/alvo, notional mínimo da corretora.
+- Sinal sem cotação vem com `motivos == ("sem cotação",)` e cotação zerada (`fonte == "indisponivel"`): a CLI não mostra esses zeros como preço.
+- Rodar `oportunidades` várias vezes repete propostas no diário.

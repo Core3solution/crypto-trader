@@ -10,3 +10,4 @@ reports/
 *.egg-info/
 journal/PAUSADO
 journal/*.sqlite-*
+.crypto_regime_cache/
