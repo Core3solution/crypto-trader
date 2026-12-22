@@ -9,7 +9,7 @@ import pandas as pd
 import pytest
 
 from trader_core import risk
-from trader_core.agente import diario, execucao, trava
+from trader_core.agente import diario, execucao, selecao, trava
 from trader_core.broker import ErroCorretora
 from trader_core.limits import load_limits
 
@@ -183,8 +183,8 @@ def test_caminho_feliz_na_ordem_certa(executar, corretora, con, limits):
 
     t = trade(con)
     assert (t["estado"], t["id"], t["id_protecao"]) == ("aberto", r.trade_id, r.protecao.id_lista)
-    assert compra[2] == f"ag-{t['proposta_id']}" == t["id_cliente"]
-    assert oco[4] == f"ag-{t['proposta_id']}-p"
+    assert compra[2] == diario.id_cliente(con, t["proposta_id"]) == t["id_cliente"]
+    assert oco[4] == f"{t['id_cliente']}-p"
     assert t["candle_ts"] == s.candle_ts.isoformat()
     assert t["risco_planejado"] == pytest.approx(
         compra[1] * risk.risk_per_unit(limits, r.avaliacao.ficha.entrada, s.stop, "major"))
@@ -392,8 +392,8 @@ def test_falha_apos_a_compra_deixa_enviando_e_acompanhar_reconcilia(
 
 
 def test_id_repetido_nunca_adota_ordem_antiga(executar, corretora, con):
-    """Diário novo recomeça em ag-1: a ordem antiga da corretora não é deste trade."""
-    corretora.comprar_mercado(S, 1.0, "ag-1")
+    """Mesmo que os ids coincidam, a ordem antiga da corretora não é deste trade."""
+    corretora.comprar_mercado(S, 1.0, diario.id_cliente(con, 1))
     corretora.falhar("comprar_mercado", ErroCorretora("IdRepetido", "já existe ordem com este id"))
     r = executar()
     assert r.enviado is False and r.entrada is None
@@ -477,9 +477,7 @@ def test_oco_incerta_que_existe_nao_vende_em_dobro(executar, acompanhar, correto
     assert "vender_mercado" not in nomes(c) and nomes(c).count("proteger_oco") == 1
     assert trade(con)["estado"] == "aberto"
 
-    t = trade(con)
-    [p] = c.protecoes.values()
-    c.pernas = c._execucao(S, "venda", p.qtd, t["stop"], "x")
+    c.programar_protecao("stop")
     acompanhar(corretora=c)
     assert (trade(con)["estado"], trade(con)["motivo_saida"]) == ("fechado", "stop")
     assert "vender_mercado" not in nomes(c)
@@ -711,3 +709,236 @@ def test_nenhuma_funcao_aceita_preco_ou_quantidade():
 
 def test_codigo_nao_consulta_saldo():
     assert "fetch_balance" not in inspect.getsource(execucao)
+
+
+# ---- revisão de segurança ----------------------------------------------------------------
+
+def matar(monkeypatch, alvo, nome):
+    """Processo morto: a função levanta algo que nenhum `except Exception` segura."""
+    def morrer(*a, **kw):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(alvo, nome, morrer)
+
+
+def sair_por_tempo_com_uma_venda(acompanhar, c, con, frames):
+    acompanhar(corretora=c, agora=tempo_passado(con, frames, trade(con)["max_barras"]))
+    assert (trade(con)["estado"], trade(con)["motivo_saida"]) == ("fechado", "tempo")
+    assert nomes(c) == ["comprar_mercado", "proteger_oco", "cancelar_protecao", "vender_mercado"]
+
+
+def test_queda_entre_a_oco_e_o_diario_recupera_o_id_e_sai_por_tempo(
+        executar, acompanhar, corretora, con, frames):
+    with pytest.MonkeyPatch.context() as mp:
+        matar(mp, diario, "confirmar_entrada")
+        with pytest.raises(KeyboardInterrupt):
+            executar()
+    assert trade(con)["estado"] == "enviando"
+
+    frases = acompanhar()
+    [id_lista] = corretora.protecoes
+    assert (trade(con)["estado"], trade(con)["id_protecao"]) == ("aberto", id_lista)
+    assert any("proteção recuperada na corretora" in f for f in frases)
+    sair_por_tempo_com_uma_venda(acompanhar, corretora, con, frames)
+
+
+def test_trade_aberto_sem_id_recupera_a_protecao(executar, acompanhar, corretora, con, frames):
+    """A OCO existe, mas a consulta falhou na hora: o trade ficou aberto sem id."""
+    c = ComPernas(corretora.cotacoes)
+    c.pernas = "aberta"
+    c.falhar("proteger_oco", incerto(), depois=True)
+    c.falhar("buscar_protecao")
+    executar(corretora=c)
+    assert (trade(con)["estado"], trade(con)["id_protecao"]) == ("aberto", None)
+
+    frases = acompanhar(corretora=c)
+    assert trade(con)["id_protecao"] in c.protecoes
+    assert any("proteção recuperada na corretora" in f for f in frases)
+    sair_por_tempo_com_uma_venda(acompanhar, c, con, frames)
+
+
+def test_oco_viva_sem_lista_encontrada_nao_vende(executar, acompanhar, corretora, con):
+    """`buscar_protecao` pode devolver None por falha de leitura: as pernas ainda decidem."""
+    c = ComPernas(corretora.cotacoes)
+    c.pernas = "aberta"
+    c.buscar_protecao = lambda *a: None
+    c.falhar("proteger_oco", incerto(), depois=True)
+    executar(corretora=c)
+    acompanhar(corretora=c)
+    assert trade(con)["estado"] == "aberto" and "vender_mercado" not in nomes(c)
+
+
+def test_oco_recusada_em_definitivo_mas_viva_nao_vende(executar, corretora, con):
+    """Outro processo já criou a OCO: a recusa por duplicidade não quer dizer "sem proteção"."""
+    corretora.falhar("proteger_oco", ErroCorretora("InvalidOrder", "ordem recusada pela corretora"),
+                     depois=True)
+    executar()
+    assert nomes(corretora) == ["comprar_mercado", "proteger_oco"]
+    assert (trade(con)["estado"], trade(con)["id_protecao"]) == ("aberto", *corretora.protecoes)
+
+
+def test_diario_recriado_nao_adota_ordem_antiga(executar, acompanhar, corretora, con):
+    corretora.agora = AGORA - 90 * DIA
+    antigo = diario.abrir(":memory:")
+    diario.iniciar_conta(antigo, 500, 5.0, "teste", AGORA - 90 * DIA)
+    for velho in ("ag-1", diario.id_cliente(antigo, 1)):
+        corretora.comprar_mercado(S, 0.5, velho)
+    corretora.agora = AGORA
+    with pytest.MonkeyPatch.context() as mp:
+        matar(mp, corretora, "comprar_mercado")
+        with pytest.raises(KeyboardInterrupt):
+            executar()
+    acompanhar()
+    assert trade(con)["estado"] == "enviando"
+    acompanhar(agora=AGORA + timedelta(minutes=11))
+    assert trade(con)["estado"] == "cancelado"
+    assert "proteger_oco" not in nomes(corretora)
+
+
+@pytest.mark.parametrize("campo", ["bid", "ask", "spread_pct", "volume_24h_usd"])
+def test_cotacao_com_nan_nao_envia(executar, corretora, con, campo):
+    corretora.cotacoes[S] = dataclasses.replace(corretora.cotacoes[S], **{campo: float("nan")})
+    if campo == "bid":   # o bid só entra pelo spread, como na corretora real
+        corretora.cotacoes[S] = dataclasses.replace(corretora.cotacoes[S], spread_pct=float("nan"))
+    recusado(executar(), corretora, con)
+
+
+def test_taxa_desconhecida_ainda_resulta_em_oco(executar, con):
+    from trader_core.broker import CorretoraDemo
+
+    from . import test_broker as tb
+
+    class Cliente(tb.ClienteFalso):
+        def load_markets(self):
+            return {"ETH/USDT": {"id": S, "symbol": "ETH/USDT", "base": "ETH", "quote": "USDT",
+                                 "spot": True, "active": True, "limits": {"cost": {"min": 5.0}},
+                                 "precision": {"amount": 1e-05, "price": 0.01}}}
+
+        def fetch_ticker(self, symbol):
+            return {"bid": PRECO, "ask": PRECO, "last": PRECO, "quoteVolume": 5e8}
+
+    ex = Cliente()
+
+    def comprar(simbolo, tipo, lado, qtd, preco, params):
+        o = tb.ordem(cid=params["clientOrderId"], qtd=qtd, preco=PRECO, trades=False)
+        ex.respostas["fetch_order"] = o
+        return o
+    ex.respostas.update(create_order=comprar, fetch_order_trades=[],
+                        privatePostOrderListOco=tb.lista(simbolo=S))
+    r = executar(corretora=CorretoraDemo(ex, relogio=lambda: AGORA))
+
+    assert r.protecao is not None and ex.nomes().count("create_order") == 1
+    assert r.protecao.qtd <= r.entrada.qtd_liquida < r.entrada.qtd
+    assert (trade(con)["estado"], trade(con)["id_protecao"]) == ("aberto", "77")
+    assert "TAXA_ESTIMADA" in eventos(con)
+    assert any("estim" in m for m in r.motivos)
+
+
+def test_taxa_estimada_na_saida_vai_ao_diario(executar, acompanhar, corretora, con):
+    executar()
+    assert "TAXA_ESTIMADA" not in eventos(con)
+    [p] = corretora.protecoes.values()
+    saida = dataclasses.replace(corretora._execucao(S, "venda", p.qtd, p.stop, "x"),
+                                estado="taxa_estimada")
+    corretora.programar_protecao("stop", p.id_lista, saida)
+    acompanhar()
+    assert trade(con)["estado"] == "fechado" and "TAXA_ESTIMADA" in eventos(con)
+
+
+def test_queda_de_outra_posicao_conta_no_drawdown(executar, corretora, con):
+    assert executar().enviado
+    corretora.cotacoes[S] = cotacao(S, PRECO * 0.01)
+    corretora.chamadas.clear()
+    r = executar("SOLUSDT")
+    # a posição é de cerca de 19% da conta: a queda sozinha passa dos 15%
+    assert r.enviado is False and "drawdown" in " ".join(r.motivos)
+    assert ordens(corretora) == []
+
+
+def test_preco_nan_de_outra_posicao_nao_compra(executar, corretora, con):
+    executar()
+    corretora.cotacoes[S] = dataclasses.replace(corretora.cotacoes[S], ultimo=float("nan"))
+    corretora.chamadas.clear()
+    assert executar("SOLUSDT").enviado is False and ordens(corretora) == []
+
+
+def test_sem_cotacao_de_outra_posicao_nao_compra(executar, corretora, con):
+    executar()
+    del corretora.cotacoes[S]
+    corretora.chamadas.clear()
+    r = executar("SOLUSDT")
+    assert r.enviado is False and ordens(corretora) == []
+    assert "não consegui avaliar" in " ".join(r.motivos)
+
+
+def test_propor_com_cotacao_publica_usa_as_outras_cotacoes(executar, propor, con):
+    executar()
+    publica = cotacao("SOLUSDT", PRECO, fonte="publica")
+    av = propor("SOLUSDT", corretora_ou_cotacao=publica,
+                outras_cotacoes={S: cotacao(S, PRECO * 0.01, fonte="publica")})
+    assert av.eliminada_no_criterio == 4 and "drawdown" in " ".join(av.motivos)
+
+
+@pytest.mark.parametrize("fonte, sobe", [("publica", False), ("demo", True)])
+def test_so_cotacao_da_demo_grava_o_pico(executar, propor, con, corretora, fonte, sobe):
+    executar()
+    alta = {s: cotacao(s, PRECO * 2, fonte=fonte) for s in (S, "SOLUSDT")}
+    antes = con.execute("SELECT pico_equity FROM conta").fetchone()[0]
+    propor("SOLUSDT", corretora_ou_cotacao=alta["SOLUSDT"], outras_cotacoes={S: alta[S]})
+    depois = con.execute("SELECT pico_equity FROM conta").fetchone()[0]
+    assert (depois > antes) is sobe
+
+
+@pytest.mark.parametrize("frames_", [{}, {"1d": {}}])
+def test_sem_candles_avisa_que_a_saida_por_tempo_nao_foi_avaliada(
+        executar, acompanhar, corretora, con, frames_):
+    executar()
+    [frase] = acompanhar(frames=frames_)
+    assert "não consegui avaliar a saída por tempo (sem candles)" in frase
+    assert trade(con)["estado"] == "aberto"
+
+
+def test_com_candles_ou_sem_prazo_nao_avisa(executar, acompanhar, corretora, con):
+    executar()
+    assert "sem candles" not in " ".join(acompanhar())
+    con.execute("UPDATE trades SET max_barras = NULL")
+    assert "sem candles" not in " ".join(acompanhar(frames={}))
+
+
+def test_id_repetido_na_venda_usa_a_execucao_que_ja_existe(executar, acompanhar, corretora, con):
+    executar()
+    t = trade(con)
+    id_venda = f"{t['id_cliente']}-s"
+    corretora.programar_protecao("cancelada")
+    corretora.vender_mercado(S, t["qtd_liquida"], id_venda)
+    vender, buscar, atrasada = corretora.vender_mercado, corretora.buscar_por_id_cliente, [True]
+
+    def vender_como_a_real(s, q, i):
+        if i in corretora.ordens:
+            raise ErroCorretora("IdRepetido", "já existe ordem com este id_cliente")
+        return vender(s, q, i)
+
+    def buscar_atrasado(s, i):
+        if i == id_venda and atrasada:
+            atrasada.clear()
+            return None
+        return buscar(s, i)
+    corretora.vender_mercado = vender_como_a_real
+    corretora.buscar_por_id_cliente = buscar_atrasado
+    acompanhar()
+    assert [i for i, o in corretora.ordens.items() if o.lado == "venda"] == [id_venda]
+    assert trade(con)["estado"] == "fechado"
+
+
+@pytest.mark.parametrize("modulo, nome", [(selecao, "selecionar"), (diario, "abrir_trade")])
+def test_pausa_durante_a_avaliacao_impede_a_compra(
+        executar, corretora, con, tmp_path, monkeypatch, modulo, nome):
+    original = getattr(modulo, nome)
+
+    def pausar_no_meio(*a, **kw):
+        trava.pausar("no meio", AGORA, tmp_path / "PAUSADO")
+        return original(*a, **kw)
+    monkeypatch.setattr(modulo, nome, pausar_no_meio)
+    r = executar()
+    assert "pausado" in recusado(r, corretora, con)
+    assert [t["estado"] for t in diario.trades(con)] in ([], ["cancelado"])
+    assert "ENVIO" not in eventos(con)

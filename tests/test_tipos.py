@@ -92,3 +92,12 @@ def test_fixtures(limits, entrada_aprovada, entrada_em_papel):
     assert entrada_em_papel.status == "em_papel"
     assert entrada_em_papel.simbolos == tuple(paper.CANDIDATE["symbols"])
     assert AGORA.tzinfo is not None
+
+
+def test_buscar_protecao_so_acha_oco_em_andamento():
+    c = falsa()
+    p = c.proteger_oco("BTCUSDT", 1.0, 90.0, 120.0, "ag-1-p")
+    assert c.buscar_protecao("BTCUSDT", "ag-1-p") == p.id_lista
+    assert c.buscar_protecao("BTCUSDT", "ag-2-p") is None
+    c.cancelar_protecao("BTCUSDT", p.id_lista)
+    assert c.buscar_protecao("BTCUSDT", "ag-1-p") is None

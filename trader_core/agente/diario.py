@@ -18,6 +18,10 @@ from .tipos import Avaliacao, Execucao, Sinal
 
 ROOT = Path(__file__).resolve().parents[2]
 
+# Faixa plausível do dólar: a cotação define o capital em USDT e, com ele, o tamanho das ordens.
+BRL_POR_USDT_MIN = 3.0
+BRL_POR_USDT_MAX = 10.0
+
 _ESQUEMA = """
 CREATE TABLE IF NOT EXISTS conta (
     id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -128,11 +132,24 @@ def iniciar_conta(con: sqlite3.Connection, capital_brl: float, brl_por_usdt: flo
         return atual["capital_usdt"]
     if not all(math.isfinite(v) and v > 0 for v in (capital_brl, brl_por_usdt)):
         raise ValueError("capital e cotação precisam ser números positivos")
+    if not BRL_POR_USDT_MIN <= brl_por_usdt <= BRL_POR_USDT_MAX:
+        raise ValueError(f"cotação do dólar fora da faixa de {BRL_POR_USDT_MIN} a {BRL_POR_USDT_MAX}")
     capital = capital_brl / brl_por_usdt
     with con:
         con.execute("INSERT INTO conta VALUES (1, ?, ?, ?, ?, ?, ?)",
                     (_iso(agora), capital_brl, brl_por_usdt, fonte, capital, capital))
     return capital
+
+
+def id_cliente(con: sqlite3.Connection, proposta_id: int) -> str:
+    """Id da ordem de compra, único entre diários.
+
+    Leva o instante de criação da conta: um diário recriado recomeça as propostas em 1 e, sem
+    isso, adotaria ordens antigas da corretora. Com os sufixos da saída e da OCO, cabe nos 36
+    caracteres da Binance.
+    """
+    criada = datetime.fromisoformat(_conta(con)["criado_em"])
+    return f"ag{int(criada.timestamp() * 1000):x}-{proposta_id}"
 
 
 def _inserir(con: sqlite3.Connection, tabela: str, campos: dict) -> int:
@@ -209,6 +226,15 @@ def confirmar_entrada(con: sqlite3.Connection, trade_id: int, ex: Execucao,
     })
 
 
+def gravar_protecao(con: sqlite3.Connection, trade_id: int, id_protecao: str) -> None:
+    """Grava o id da OCO achada na corretora. Só em trade "aberto" que ainda não tem um."""
+    if _trade_em(con, trade_id, "aberto")["id_protecao"] is not None:
+        raise ValueError(f"trade {trade_id} já tem proteção")
+    if not id_protecao:
+        raise ValueError("id da proteção vazio")
+    _atualizar_trade(con, trade_id, {"id_protecao": id_protecao})
+
+
 def fechar_trade(con: sqlite3.Connection, trade_id: int, ex: Execucao, motivo: str,
                  mfe_r: float | None, mae_r: float | None) -> None:
     """"aberto" -> "fechado". pnl = qtd × (saída − entrada) − taxas, como no backtest."""
@@ -234,6 +260,11 @@ def trades(con: sqlite3.Connection, estado: str | None = None) -> list[sqlite3.R
     if estado is None:
         return con.execute("SELECT * FROM trades ORDER BY id").fetchall()
     return con.execute("SELECT * FROM trades WHERE estado = ? ORDER BY id", (estado,)).fetchall()
+
+
+def simbolos_abertos(con: sqlite3.Connection) -> list[str]:
+    """Símbolos com posição: os mesmos trades que `estado_da_conta` conta como abertos."""
+    return sorted({t["simbolo"] for e in ("enviando", "aberto") for t in trades(con, e)})
 
 
 def ja_operado(con: sqlite3.Connection, estrategia_id: str, simbolo: str,

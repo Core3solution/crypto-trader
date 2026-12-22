@@ -81,3 +81,21 @@ def test_candle_baixado_e_lido_do_cache_tem_a_mesma_resolucao(tmp_path):
     lido = data.load_cache(caminho)
     assert novo["ts"].dtype == lido["ts"].dtype
     assert novo["ts"].iloc[0] == lido["ts"].iloc[0]
+
+
+def test_update_corrige_o_ultimo_candle_salvo_antes_de_fechar(tmp_path, monkeypatch):
+    """Relógio do PC adiantado: o candle entrou no cache ainda aberto, com fechamento errado."""
+    from datetime import datetime, timezone
+    monkeypatch.setattr(data, "CACHE_DIR", tmp_path)
+    data.save_cache(data.cache_path("BTCUSDT", "1h"),
+                    data.parse_klines([kline(0, H - 1, c="1.1"), kline(H, 2 * H - 1, c="1.2")]))
+    inicios = []
+
+    def get_json(url, params):
+        inicios.append(params["startTime"])
+        reais = [kline(0, H - 1, c="9"), kline(H, 2 * H - 1, c="1.9"), kline(2 * H, 3 * H - 1)]
+        return [k for k in reais if k[0] >= params["startTime"]]
+
+    df = data.update("BTCUSDT", "1h", datetime.fromtimestamp(0, tz=timezone.utc), get_json=get_json)
+    assert inicios == [H]
+    assert list(df["close"]) == [1.1, 1.9, 1.5]

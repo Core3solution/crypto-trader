@@ -297,3 +297,14 @@ get_json_falso(respostas: dict) -> get_json(url, params=None)   # chaves = trech
 - `acompanhar` devolve frases também para posições que seguem abertas.
 - Trade aberto sem proteção é vendido a mercado pelo `acompanhar` (não há nova tentativa de OCO).
 - Não apague `journal/agente.sqlite` depois de enviar ordens à demo: os ids `ag-N` voltariam a se repetir.
+
+## Revisão de segurança (T15) aplicada: o que mudou em relação ao texto acima
+
+- Não existe mais `--brl-por-usdt`. A cotação vem do BCB e só é aceita entre 3 e 10; fora disso vale 5,5.
+- `assert_demo` exige https e host exatamente igual ao da demo em todas as URLs do cliente, sem proxy. O cliente só conhece as rotas `public` e `private` à vista.
+- Ids na corretora: `diario.id_cliente(con, proposta_id)` (prefixo único por diário), não mais `ag-{id}`.
+- `Corretora.buscar_protecao` e `diario.gravar_protecao` recuperam uma OCO criada antes de uma queda.
+- `executar-demo` e `acompanhar` rodam um de cada vez (trava em `journal/agente.sqlite.lock.sqlite`).
+- `check_order` recusa NaN, infinito e valores impossíveis.
+- O patrimônio usado no gate conta as outras posições abertas pelo preço atual; o pico só é gravado com cotação da demo.
+- Ainda falta: primeiro teste assistido na demo real, no PC do Gustavo, com valor mínimo (formato da OCO e consulta por id).

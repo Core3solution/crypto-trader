@@ -6,6 +6,7 @@ Código determinístico: o Claude propõe, este módulo decide.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
@@ -86,7 +87,19 @@ def size_position(limits: Limits, state: AccountState, entry: float, stop: float
     return Sizing(qty=qty, notional=notional, max_loss=qty * unit_risk, decided_by=decided_by)
 
 
+def _invalid_numbers(state: AccountState, order: OrderProposal) -> bool:
+    """NaN passa por qualquer comparação de limite; por isso é barrado antes de todas."""
+    numbers = (order.entry, order.stop, order.target, order.spread_pct, order.volume_24h_usd,
+               state.start_equity, state.equity, state.peak_equity, state.cash,
+               state.pnl_today, state.pnl_week)
+    return (not all(math.isfinite(n) for n in numbers)
+            or min(order.entry, order.stop, order.target, state.equity) <= 0
+            or order.spread_pct < 0)
+
+
 def check_order(limits: Limits, state: AccountState, order: OrderProposal) -> Verdict:
+    if _invalid_numbers(state, order):
+        return Verdict(False, ["número inválido na ordem ou no estado da conta"])
     reasons: list[str] = []
     eq0 = state.start_equity
 

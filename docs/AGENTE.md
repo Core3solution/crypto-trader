@@ -37,11 +37,15 @@ Você conversa com o Claude em linguagem normal. O Claude escolhe o comando. A c
 | "Pode voltar a operar." | Desliga a trava. | `retomar` |
 | "Como foram os resultados?" | Faz a revisão a partir do diário. Pode começar em uma data. | `revisar [--desde AAAA-MM-DD]` |
 
-Há três opções extras, todas escritas antes do comando. `--json` devolve a resposta em formato para programas. `--sem-rede` usa só os dados já salvos no computador, que podem estar velhos; não vale para `executar-demo` nem `acompanhar`. `--brl-por-usdt X` informa a cotação do dólar que congela o capital; só vale na primeira vez, quando a conta de teste é iniciada.
+Há duas opções extras, escritas antes do comando. `--json` devolve a resposta em formato para programas. `--sem-rede` usa só os dados já salvos no computador, que podem estar velhos; não vale para `executar-demo` nem `acompanhar`.
 
-Nenhum comando aceita preço, quantidade, stop ou alvo. O código calcula tudo. Isso evita erro de digitação e decisão por impulso.
+Nenhum comando aceita preço, quantidade, stop, alvo ou cotação do dólar. O código calcula tudo. Isso evita erro de digitação e decisão por impulso.
 
-Uma rotina simples por dia, depois das 21:00 (horário de Brasília): contexto, sinais e oportunidades. Se houver posição aberta, peça também o acompanhamento. O stop e o alvo ficam registrados na própria Binance Demo. A saída por prazo só acontece quando o acompanhamento é rodado.
+O capital de R$ 500 é convertido em dólar uma única vez, quando a conta de teste é iniciada, com a cotação do Banco Central. Se ela não estiver disponível, ou vier fora da faixa de R$ 3 a R$ 10, o agente usa R$ 5,50 e avisa.
+
+Só uma execução por vez fala com a corretora. Se já houver outra em andamento, `executar-demo` não envia nada e avisa. O `acompanhar` espera até 60 segundos pela outra e, se ela não terminar, avisa para rodar de novo.
+
+Uma rotina simples por dia, depois das 21:00 (horário de Brasília): contexto, sinais e oportunidades. Se houver posição aberta, peça também o acompanhamento. O stop e o alvo ficam registrados na própria Binance Demo. A saída por prazo só acontece quando o acompanhamento é rodado. Se faltarem os candles da moeda, ele avisa que não conseguiu avaliar o prazo.
 
 ## Os quatro critérios
 
@@ -50,7 +54,7 @@ Uma proposta precisa passar por todos, nesta ordem.
 1. **A estratégia já provou que funciona?** Precisa estar marcada como aprovada e ter pelo menos 30 trades, ganho médio positivo, fator de lucro de 1,3 ou mais e queda máxima abaixo de 15%. Fator de lucro é o total ganho dividido pelo total perdido.
 2. **A conta fecha?** A chance de acerto, combinada com quanto se ganha e quanto se perde, precisa dar resultado positivo.
 3. **É uma entrada nova?** Não pode haver posição aberta na mesma moeda, e o mesmo sinal não é operado duas vezes.
-4. **Cabe nos limites de risco?** Perda máxima, caixa reservado, tamanho, custos e volume. Os valores estão em [RISCO_E_MONITORAMENTO.md](RISCO_E_MONITORAMENTO.md).
+4. **Cabe nos limites de risco?** Perda máxima, caixa reservado, tamanho, custos e volume. A queda das outras posições abertas também conta, pelo preço atual delas. Os valores estão em [RISCO_E_MONITORAMENTO.md](RISCO_E_MONITORAMENTO.md).
 
 ## Por que hoje a resposta esperada é "nenhuma oportunidade"
 
@@ -74,7 +78,7 @@ Se os números não passarem, não há ordem. Essa também é uma conclusão vá
 
 ## Onde ficam o diário e a trava
 
-- **Diário:** `journal/agente.sqlite`. Guarda propostas, trades e eventos. Não apague: é dele que saem o saldo simulado e a revisão. Depois de enviar ordens à demo, apagar o diário é ainda pior, porque os números de identificação das ordens voltariam a se repetir.
+- **Diário:** `journal/agente.sqlite`. Guarda propostas, trades e eventos. Não apague: é dele que saem o saldo simulado e a revisão. Depois de enviar ordens à demo, apagar o diário é ainda pior, porque o agente deixa de acompanhar as posições que ficaram abertas na corretora. O arquivo `journal/agente.sqlite.lock.sqlite`, ao lado, só serve para impedir duas execuções ao mesmo tempo.
 - **Trava:** `journal/PAUSADO`. Enquanto esse arquivo existir, nenhuma compra nova é aberta. As saídas continuam funcionando. Para desligar, peça "pode voltar a operar".
 
 ## O que só pode ser testado no seu computador

@@ -142,3 +142,35 @@ def test_short_requires_stop_above_and_target_below(limits):
     lim = replace(limits, allow_short=True)
     v = check_order(lim, fresh_state(), proposal(side="short", entry=100.0, stop=97.0, target=106.0))
     assert not v.passed
+
+
+NAN, INF = float("nan"), float("inf")
+INVALIDO = ["número inválido na ordem ou no estado da conta"]
+
+
+@pytest.mark.parametrize("campo", ["entry", "stop", "target", "spread_pct", "volume_24h_usd"])
+@pytest.mark.parametrize("valor", [NAN, INF, -INF])
+def test_numero_nao_finito_na_ordem_bloqueia(limits, campo, valor):
+    v = check_order(limits, fresh_state(), proposal(**{campo: valor}))
+    assert (v.passed, v.reasons, v.sizing) == (False, INVALIDO, None)
+
+
+@pytest.mark.parametrize("campo", ["start_equity", "equity", "peak_equity", "cash", "pnl_today",
+                                   "pnl_week"])
+@pytest.mark.parametrize("valor", [NAN, INF, -INF])
+def test_numero_nao_finito_no_estado_bloqueia(limits, campo, valor):
+    v = check_order(limits, fresh_state(**{campo: valor}), proposal())
+    assert (v.passed, v.reasons, v.sizing) == (False, INVALIDO, None)
+
+
+@pytest.mark.parametrize("ordem", [{"entry": 0.0}, {"entry": -1.0}, {"stop": 0.0}, {"stop": -5.0},
+                                   {"target": 0.0}, {"target": -1.0}, {"spread_pct": -0.01}])
+def test_preco_ou_spread_impossivel_bloqueia(limits, ordem):
+    v = check_order(limits, fresh_state(), proposal(**ordem))
+    assert (v.passed, v.reasons) == (False, INVALIDO)
+
+
+@pytest.mark.parametrize("equity", [0.0, -1.0])
+def test_patrimonio_nao_positivo_bloqueia(limits, equity):
+    v = check_order(limits, fresh_state(equity=equity), proposal())
+    assert (v.passed, v.reasons) == (False, INVALIDO)

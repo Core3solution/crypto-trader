@@ -1,6 +1,8 @@
 """T12: CLI do agente, só com dependências falsas (sem rede, sem gravar fora do tmp_path)."""
 import json
 import math
+import sqlite3
+import threading
 import urllib.error
 from datetime import timedelta
 
@@ -238,11 +240,21 @@ def test_oportunidades_sem_cotacao_nao_mostra_preco_zero(tmp_path):
     assert "0.00" not in m.texto
 
 
-def test_brl_por_usdt_so_vale_na_primeira_vez(aprovado):
-    assert aprovado.rodar("--brl-por-usdt", "6", "oportunidades") == 0
-    assert aprovado.rodar("--brl-por-usdt", "7", "oportunidades") == 0
-    assert "ignorad" in aprovado.texto
-    assert aprovado.con().execute("SELECT brl_por_usdt FROM conta").fetchone()[0] == 6.0
+def test_nao_existe_opcao_de_cotacao_do_dolar(mundo):
+    """A cotação define o capital: informada por argumento, escalaria todas as ordens."""
+    assert mundo.rodar("--brl-por-usdt", "5", "oportunidades") == 2
+    assert mundo.get_json.urls == [] and not mundo.deps.caminho_diario.exists()
+
+
+@pytest.mark.parametrize("valor", ["0.0001", "2.99", "10.01", "5000"])
+def test_cotacao_do_dolar_fora_da_faixa_usa_padrao(tmp_path, valor):
+    gravar_cache()
+    gj = get_json_falso(respostas(**{"bcdata.sgs.1/": [{"data": "21/12/2026", "valor": valor}]}))
+    m = Mundo(tmp_path, registro=registro_aprovado(tmp_path), get_json=gj)
+    assert m.rodar("oportunidades") == 0
+    conta = m.con().execute("SELECT * FROM conta").fetchone()
+    assert conta["brl_por_usdt"] == 5.5 and "fora da faixa" in conta["fonte_cotacao"]
+    assert "fora da faixa" in m.texto
 
 
 def test_cotacao_do_dolar_indisponivel_usa_padrao(tmp_path):
@@ -253,12 +265,6 @@ def test_cotacao_do_dolar_indisponivel_usa_padrao(tmp_path):
     conta = m.con().execute("SELECT * FROM conta").fetchone()
     assert conta["brl_por_usdt"] == 5.5 and "padrão" in conta["fonte_cotacao"]
     assert "5.5" in m.texto
-
-
-@pytest.mark.parametrize("valor", ["0", "-1", "nan", "inf", "abc"])
-def test_brl_por_usdt_invalido(mundo, valor):
-    assert mundo.rodar("--brl-por-usdt", valor, "oportunidades") == 2
-    assert mundo.get_json.urls == []
 
 
 def test_propor_mostra_veredito_e_tamanho(aprovado):
@@ -449,3 +455,163 @@ def test_dependencias_reais_montam_sem_criar_corretora(monkeypatch, tmp_path):
     assert deps.dir_estudos == tmp_path
     assert deps.agora().tzinfo is not None
     assert deps.caminho_limites == ROOT / "config" / "limits.json"
+
+
+# ---- uma execução por vez ------------------------------------------------------------------
+
+EXECUTAR = ("executar-demo", "ETHUSDT", "--confirmo-ordem-demo")
+
+
+def ocupar(m):
+    """Segura a trava como outro processo faria."""
+    con = sqlite3.connect(f"{m.deps.caminho_diario}.lock.sqlite", timeout=0, isolation_level=None,
+                          check_same_thread=False)
+    con.execute("BEGIN EXCLUSIVE")
+    return con
+
+
+def test_executar_demo_com_outra_execucao_em_andamento(aprovado):
+    outro = ocupar(aprovado)
+    assert aprovado.rodar(*EXECUTAR) == 1
+    assert "outra execução" in aprovado.texto.lower() and "Traceback" not in aprovado.texto
+    assert aprovado.fabricadas == 0 and aprovado.corretora.chamadas == []
+    outro.close()
+    assert aprovado.rodar(*EXECUTAR) == 0, aprovado.texto
+
+
+def test_acompanhar_espera_a_outra_execucao(aprovado):
+    outro = ocupar(aprovado)
+    threading.Timer(0.3, outro.close).start()
+    assert aprovado.rodar("acompanhar") == 0, aprovado.texto
+    assert aprovado.fabricadas == 1
+
+
+def test_acompanhar_desiste_com_frase_clara(aprovado, monkeypatch):
+    assert cli._ESPERA_ACOMPANHAR == 60
+    monkeypatch.setattr(cli, "_ESPERA_ACOMPANHAR", 0.05)
+    outro = ocupar(aprovado)
+    assert aprovado.rodar("acompanhar") == 1
+    assert "outra execução" in aprovado.texto.lower()
+    assert aprovado.fabricadas == 0
+    outro.close()
+
+
+@pytest.mark.parametrize("argv", [EXECUTAR, ("acompanhar",)])
+def test_a_trava_cobre_a_corretora_e_o_relogio(aprovado, argv):
+    """`agora` é lido de novo já com a trava: a espera não pode envelhecer o horário."""
+    presa = []
+
+    def presa_agora():
+        try:
+            ocupar(aprovado).close()
+            return False
+        except sqlite3.OperationalError:
+            return True
+
+    def agora():
+        presa.append(("agora", presa_agora()))
+        return AGORA
+    fabrica = aprovado.deps.fabrica_corretora
+
+    def fabricar():
+        presa.append(("corretora", presa_agora()))
+        return fabrica()
+    aprovado.deps.agora, aprovado.deps.fabrica_corretora = agora, fabricar
+    assert aprovado.rodar(*argv) == 0, aprovado.texto
+    assert presa[-2:] == [("agora", True), ("corretora", True)]
+    assert presa_agora() is False
+
+
+def test_trava_e_solta_depois_de_erro(aprovado):
+    def fabrica():
+        raise RuntimeError("x")
+    aprovado.deps.fabrica_corretora = fabrica
+    assert aprovado.rodar("acompanhar") == 1
+    ocupar(aprovado).close()
+
+
+def test_diario_em_memoria_dispensa_a_trava(aprovado, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    aprovado.deps.caminho_diario = ":memory:"
+    assert aprovado.rodar("acompanhar") == 0, aprovado.texto
+    assert not list(tmp_path.glob("*lock*"))
+
+
+# ---- outras posições abertas ---------------------------------------------------------------
+
+def abrir_sol(m, preco=427.0, qtd=0.07):
+    """SOLUSDT aberto no diário (30% da conta), fora do registro usado nos testes."""
+    from trader_core.agente.tipos import Execucao, Sinal
+    con = m.con()
+    diario.iniciar_conta(con, 500, 5.0, "teste", AGORA)
+    s = Sinal("estrategia_antiga", "SOLUSDT", "long", "major", ULTIMO - DIA, AGORA, preco, preco * 0.9,
+              preco * 1.3, 48, "", True)
+    tid = diario.abrir_trade(con, None, s, qtd, 1.0, "ag-sol", AGORA - DIA)
+    diario.confirmar_entrada(con, tid, Execucao("1", "ag-sol", "SOLUSDT", "compra", qtd, qtd, preco,
+                                                0.03, AGORA - DIA, "executada"), "lista-sol")
+    m.corretora.programar_protecao("aberta", "lista-sol")
+    m.corretora.cotacoes["SOLUSDT"] = cotacao("SOLUSDT", preco)
+    con.close()
+
+
+def ticker_com_sol(preco):
+    def responder(url, params):
+        if params["symbol"] != "SOLUSDT":
+            return ticker(url, params)
+        if isinstance(preco, Exception):
+            raise preco
+        return {"bidPrice": str(preco), "askPrice": str(preco), "lastPrice": str(preco),
+                "quoteVolume": "500000000"}
+    return responder
+
+
+@pytest.mark.parametrize("argv", [("oportunidades",), ("propor", "ETHUSDT")])
+@pytest.mark.parametrize("preco, bloqueia", [(427.0, False), (100.0, True)])
+def test_queda_de_posicao_aberta_conta_no_drawdown(tmp_path, argv, preco, bloqueia):
+    gravar_cache()
+    gj = get_json_falso(respostas(**{"ticker/24hr": ticker_com_sol(preco)}))
+    m = Mundo(tmp_path, registro=registro_aprovado(tmp_path), get_json=gj)
+    abrir_sol(m)
+    assert m.rodar(*argv) == 0
+    assert ("drawdown" in m.texto) is bloqueia, m.texto
+
+
+@pytest.mark.parametrize("argv", [("oportunidades",), ("propor", "ETHUSDT")])
+def test_posicao_aberta_sem_cotacao_gera_aviso(tmp_path, argv):
+    gravar_cache()
+    gj = get_json_falso(respostas(**{"ticker/24hr": ticker_com_sol(OSError("x"))}))
+    m = Mundo(tmp_path, registro=registro_aprovado(tmp_path), get_json=gj)
+    abrir_sol(m)
+    assert m.rodar(*argv) == 0
+    assert "SOLUSDT" in m.texto and "preço de entrada" in m.texto
+
+
+@pytest.mark.parametrize("argv", [("oportunidades",), ("propor", "ETHUSDT")])
+def test_cotacao_publica_nao_grava_o_pico(tmp_path, argv):
+    gravar_cache()
+    gj = get_json_falso(respostas(**{"ticker/24hr": ticker_com_sol(900.0)}))
+    m = Mundo(tmp_path, registro=registro_aprovado(tmp_path), get_json=gj)
+    abrir_sol(m)
+    assert m.rodar(*argv) == 0
+    assert m.con().execute("SELECT pico_equity FROM conta").fetchone()[0] == 100.0
+
+
+@pytest.mark.parametrize("quebrado", [False, True])
+def test_acompanhar_carrega_candles_de_trade_fora_do_registro(tmp_path, quebrado):
+    gravar_cache((*SIMBOLOS, "SOLUSDT"))
+    registro = registro_aprovado(tmp_path)
+    if quebrado:
+        registro.write_text("{", encoding="utf-8")
+    m = Mundo(tmp_path, registro=registro)
+    abrir_sol(m)
+    m.rodar("acompanhar")
+    assert any("klines" in u and "SOLUSDT" in u for u in m.get_json.urls)
+    assert "protegida" in m.texto and "sem candles" not in m.texto
+
+
+def test_acompanhar_sem_candles_do_trade_avisa_e_sai_com_1(tmp_path):
+    gravar_cache()
+    m = Mundo(tmp_path, registro=registro_aprovado(tmp_path))
+    abrir_sol(m)
+    assert m.rodar("acompanhar") == 1
+    assert "não consegui avaliar a saída por tempo (sem candles)" in m.texto

@@ -18,11 +18,18 @@ from datetime import datetime, timezone
 from decimal import ROUND_CEILING, ROUND_FLOOR, Decimal
 from pathlib import Path
 from typing import Callable
+from urllib.parse import urlsplit
 
-from .agente.tipos import Cotacao, Execucao, Protecao
+from .agente.tipos import TAXA_ESTIMADA, Cotacao, Execucao, Protecao
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO_HOST = "demo-api.binance.com"
+# Qualquer um destes atributos do ccxt desviaria a chave e a ordem para outro endereço.
+_PROXIES = tuple(nome + sufixo for nomes, sufixos in (
+    (("proxy", "proxies"), ("",)),
+    (("proxyUrl", "httpProxy", "httpsProxy", "socksProxy"), ("", "Callback")),
+    (("proxy_url", "http_proxy", "https_proxy", "socks_proxy"), ("", "_callback")),
+) for nome in nomes for sufixo in sufixos)
 
 
 def load_env(path: Path = ROOT / ".env") -> None:
@@ -42,24 +49,44 @@ def make_exchange(ccxt_module=None):
     if ccxt_module is None:
         import ccxt as ccxt_module  # import tardio: testes não precisam da rede
     load_env()
-    key = os.environ.get("BINANCE_DEMO_API_KEY", "")
-    secret = os.environ.get("BINANCE_DEMO_API_SECRET", "")
+    key = os.environ.get("BINANCE_DEMO_API_KEY", "").strip()
+    secret = os.environ.get("BINANCE_DEMO_API_SECRET", "").strip()
     ex = ccxt_module.binance({
         "apiKey": key,
         "secret": secret,
         "enableRateLimit": True,
-        "options": {"defaultType": "spot"},
+        "options": {"defaultType": "spot", "fetchMarkets": {"types": ["spot"]},
+                    "adjustForTimeDifference": True},
     })
     ex.enable_demo_trading(True)
+    restringir_a_demo(ex)
     assert_demo(ex)
     return ex
 
 
+def restringir_a_demo(ex) -> None:
+    """Tira do cliente os endereços que não são do mercado à vista e proíbe redirecionamento."""
+    ex.urls["api"] = {k: v for k, v in ex.urls["api"].items() if k in ("public", "private")}
+    sessao = getattr(ex, "session", None)
+    if sessao is not None:
+        sessao.max_redirects = 0
+
+
+def _url_da_demo(url) -> bool:
+    if not isinstance(url, str):
+        return False
+    try:
+        partes = urlsplit(url)
+    except ValueError:
+        return False
+    return partes.scheme == "https" and partes.netloc == DEMO_HOST
+
+
 def assert_demo(ex) -> None:
-    api = ex.urls.get("api", {})
-    urls = api.values() if isinstance(api, dict) else [api]
-    spot = [u for u in urls if isinstance(u, str) and "/api/v3" in u]
-    if not spot or not all(DEMO_HOST in u for u in spot):
+    """Recusa o cliente se qualquer endereço não for exatamente o da demo, ou se houver proxy."""
+    api = ex.urls.get("api")
+    if (not isinstance(api, dict) or not api or not all(map(_url_da_demo, api.values()))
+            or any(getattr(ex, nome, None) for nome in _PROXIES)):
         raise RuntimeError("cliente não está apontado para a Binance Demo; abortando")
 
 
@@ -114,6 +141,7 @@ _FRASES = {  # nome da exceção do ccxt -> frase; vale a classe mais específic
     "NetworkError": "falha de comunicação com a corretora",
     "ExchangeError": "a corretora recusou a operação",
 }
+_TAXA_PRESUMIDA = Decimal("0.001")  # 0,1%, a taxa cheia do mercado à vista
 _FINAIS = {"closed", "canceled", "expired", "rejected"}
 _ID_CLIENTE = re.compile(r"[A-Za-z0-9_.:/-]{1,36}")
 
@@ -227,32 +255,60 @@ class CorretoraDemo:
         instantes = [n["timestamp"] for n in negocios if n.get("timestamp")]
         return taxas, max(instantes, default=None)
 
-    def _execucao(self, ordem: dict, simbolo: str, mercado: dict) -> Execucao:
-        qtd = Decimal(str(ordem["filled"]))
-        preco = Decimal(str(ordem["average"]))
-        taxas, instante = self._taxas(ordem, mercado, qtd)
-        taxa_usdt = Decimal(0)
+    def _em_usdt(self, taxas: dict[str, Decimal], mercado: dict, preco: Decimal) -> Decimal:
+        total = Decimal(0)
         for moeda, valor in taxas.items():
             if moeda == mercado["base"]:
-                taxa_usdt += valor * preco
+                total += valor * preco
             elif moeda == "USDT" or not valor:
-                taxa_usdt += valor
+                total += valor
             else:  # desconto em BNB: converte pela cotação atual, que é uma aproximação
                 cotada = self._chamar(self.ex.fetch_ticker, f"{moeda}/USDT")
-                taxa_usdt += valor * Decimal(str(cotada["last"]))
+                total += valor * Decimal(str(cotada["last"]))
+        return total
+
+    def _execucao(self, ordem: dict, simbolo: str, mercado: dict, estimar: bool) -> Execucao:
+        """Com `estimar`, taxa que não dá para ler vira 0,1% em vez de erro.
+
+        A ordem já executou: sem a estimativa, uma compra ficaria sem stop enquanto a corretora
+        não informasse a taxa. O estado `TAXA_ESTIMADA` avisa quem chamou.
+        """
+        qtd = Decimal(str(ordem["filled"]))
+        preco = Decimal(str(ordem["average"]))
+        taxas, instante, taxa_usdt = {}, None, None
+        try:
+            taxas, instante = self._taxas(ordem, mercado, qtd)
+        except Exception:
+            if not estimar:
+                raise
+        else:
+            try:
+                taxa_usdt = self._em_usdt(taxas, mercado, preco)
+            except Exception:  # só a conversão falhou: estima também
+                pass
+        taxa_base = taxas.get(mercado["base"], Decimal(0))
+        estimada = taxa_usdt is None
+        if estimada:
+            assert_demo(self.ex)  # a falha engolida acima não pode ter sido a desta barreira
+            taxa = max(taxa_base, qtd * _TAXA_PRESUMIDA)
+            taxa_usdt = taxa * preco
+            if ordem["side"] == "buy":  # na venda, a taxa sai do USDT recebido
+                taxa_base = taxa
         instante = instante or ordem.get("lastUpdateTimestamp") or ordem["timestamp"]
         return Execucao(
             id_ordem=str(ordem["id"]), id_cliente=str(ordem["clientOrderId"]), simbolo=simbolo,
             lado={"buy": "compra", "sell": "venda"}[ordem["side"]],
-            qtd=float(qtd), qtd_liquida=float(qtd - taxas.get(mercado["base"], Decimal(0))),
+            qtd=float(qtd), qtd_liquida=float(qtd - taxa_base),
             preco_medio=float(preco), taxa_usdt=float(taxa_usdt),
-            em=datetime.fromtimestamp(instante / 1000, timezone.utc), estado="executada")
+            em=datetime.fromtimestamp(instante / 1000, timezone.utc),
+            estado=TAXA_ESTIMADA if estimada else "executada")
 
-    def _executada(self, ordem: dict, simbolo: str, mercado: dict) -> Execucao | None:
+    def _executada(self, ordem: dict, simbolo: str, mercado: dict,
+                   estimar: bool = True) -> Execucao | None:
         """Execução de uma ordem encerrada; None se encerrou sem negociar nada."""
         if ordem["status"] not in _FINAIS:
             raise ErroCorretora("OrdemEmAndamento", "a ordem ainda não terminou na corretora", incerto=True)
-        return self._execucao(ordem, simbolo, mercado) if float(ordem["filled"]) > 0 else None
+        return self._execucao(ordem, simbolo, mercado, estimar) if float(ordem["filled"]) > 0 else None
 
     def _ordem_mercado(self, simbolo: str, lado: str, qtd: float, id_cliente: str) -> Execucao:
         assert_demo(self.ex)
@@ -267,7 +323,8 @@ class CorretoraDemo:
             raise ErroCorretora("IdRepetido", "já existe ordem com este id_cliente; nada foi enviado")
         ordem = self._chamar(self.ex.create_order, mercado["symbol"], "market", lado, float(quantidade),
                              None, {"clientOrderId": id_cliente}, envio=True)
-        execucao = self._ler(self._executada, ordem, simbolo, mercado, envio=True)
+        # aqui a taxa que falta ainda é erro incerto: quem chama consulta de novo pelo id
+        execucao = self._ler(self._executada, ordem, simbolo, mercado, False, envio=True)
         if execucao is None:
             raise ErroCorretora("OrdemNaoExecutada", "a corretora encerrou a ordem sem executar nada")
         return execucao
@@ -344,6 +401,17 @@ class CorretoraDemo:
             return None
         return lista if lista.get("listOrderStatus") == "EXECUTING" else None
 
+    def buscar_protecao(self, simbolo: str, id_cliente: str) -> str | None:
+        """id_lista da OCO em andamento com este listClientOrderId.
+
+        None também quando a consulta falha: não prova que a OCO não existe. Antes de vender,
+        confira as pernas com `buscar_por_id_cliente`.
+        """
+        self._validar_id(id_cliente)
+        self._mercado(simbolo)
+        lista = self._recuperar_lista(simbolo, id_cliente)
+        return None if lista is None else self._ler(lambda: str(lista["orderListId"]))
+
     def consultar_protecao(self, simbolo: str, id_lista: str) -> tuple[str, Execucao | None]:
         """("aberta"|"stop"|"alvo"|"cancelada", execução da venda).
 
@@ -408,5 +476,14 @@ def main(argv: list[str]) -> int:
     return 0
 
 
+def principal(argv: list[str]) -> int:
+    """`main` sem traceback: o texto cru do ccxt pode trazer a chave ou a URL assinada."""
+    try:
+        return main(argv)
+    except Exception as e:
+        print(f"Erro: {_traduzir(e, envio=False)}", file=sys.stderr)
+    return 1
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(principal(sys.argv[1:]))

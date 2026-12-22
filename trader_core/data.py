@@ -105,7 +105,11 @@ def save_cache(path: Path, new: pd.DataFrame) -> pd.DataFrame:
 
 
 def update(symbol: str, interval: str, since: datetime, get_json: GetJson = _http_get_json) -> pd.DataFrame:
-    """Completa o cache a partir do último candle salvo (ou de `since`)."""
+    """Completa o cache a partir do último candle salvo (ou de `since`).
+
+    O último salvo é baixado de novo: com o relógio do PC adiantado, ele pode ter sido gravado
+    antes de fechar.
+    """
     path = cache_path(symbol, interval)
     old = load_cache(path)
     start = int(since.timestamp() * 1000)
@@ -113,7 +117,7 @@ def update(symbol: str, interval: str, since: datetime, get_json: GetJson = _htt
         first = int(old["ts"].iloc[0].timestamp() * 1000)
         if start < first:  # pediram histórico anterior ao cache: preenche para trás
             save_cache(path, fetch_klines(symbol, interval, start, end_ms=first, get_json=get_json))
-        start = max(start, int(old["ts"].iloc[-1].timestamp() * 1000) + interval_ms(interval))
+        start = max(start, int(old["ts"].iloc[-1].timestamp() * 1000))
     new = fetch_klines(symbol, interval, start, get_json=get_json)
     return save_cache(path, new)
 

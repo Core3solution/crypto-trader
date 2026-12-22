@@ -39,6 +39,7 @@ class CorretoraFalsa:
         self.chamadas: list[tuple[str, tuple]] = []
         self.ordens: dict[str, Execucao] = {}        # por id_cliente
         self.protecoes: dict[str, Protecao] = {}     # por id_lista
+        self.listas: dict[str, str] = {}             # id_cliente da OCO -> id_lista
         self._estados: dict[str, tuple[str, Execucao | None]] = {}
         self._estado_padrao = "aberta"
         self._falhas: dict[str, list] = {}           # método -> [exceção, vezes, depois]
@@ -127,8 +128,16 @@ class CorretoraFalsa:
         def efeito():
             p = Protecao(id_lista=f"lista-{self._proximo()}", qtd=qtd, stop=stop, alvo=alvo)
             self.protecoes[p.id_lista] = p
+            self.listas[id_cliente] = p.id_lista
             return p
         return self._chamar("proteger_oco", (simbolo, qtd, stop, alvo, id_cliente), efeito)
+
+    def buscar_protecao(self, simbolo: str, id_cliente: str) -> str | None:
+        def efeito():
+            id_lista = self.listas.get(id_cliente)
+            estado = self._estados.get(id_lista, (self._estado_padrao, None))[0]
+            return id_lista if estado == "aberta" else None
+        return self._chamar("buscar_protecao", (simbolo, id_cliente), efeito)
 
     def consultar_protecao(self, simbolo: str, id_lista: str) -> tuple[str, Execucao | None]:
         def efeito():

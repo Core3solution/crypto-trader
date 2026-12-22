@@ -199,6 +199,7 @@ METODOS = {
     "consultar_protecao": ("BTCUSDT", "77"),
     "cancelar_protecao": ("BTCUSDT", "77"),
     "buscar_por_id_cliente": ("BTCUSDT", "ag-1"),
+    "buscar_protecao": ("BTCUSDT", "ag-1-p"),
 }
 
 
@@ -528,6 +529,7 @@ def ccxt_real():
 
     ex.fetch = transporte
     ex.enable_demo_trading(True)
+    broker.restringir_a_demo(ex)
     ex.options.update(crossMarginPairsData=[], isolatedMarginPairsData=[])  # preenchidos por fetch_markets
     ex.set_markets([ex.parse_market(MERCADO)])
     rotas["GET order"] = {"code": -2013, "msg": "Order does not exist."}
@@ -611,3 +613,175 @@ def test_contrato_rejeicao_da_binance(ccxt_real):
     with pytest.raises(broker.ErroCorretora) as e:
         c.comprar_mercado("BTCUSDT", 0.001, "ag-1")
     assert e.value.tipo == "InsufficientFunds" and not e.value.incerto
+
+
+# --- só o host da demo, e nada além dele ---
+
+DEMO = "https://demo-api.binance.com/api/v3"
+PROXIES = ["proxy", "proxies", "proxyUrl", "proxyUrlCallback", "httpProxy", "httpProxyCallback",
+           "httpsProxy", "httpsProxyCallback", "socksProxy", "socksProxyCallback",
+           "proxy_url", "proxy_url_callback", "http_proxy", "http_proxy_callback",
+           "https_proxy", "https_proxy_callback", "socks_proxy", "socks_proxy_callback"]
+
+
+@pytest.mark.parametrize("api", [
+    {"private": "https://demo-api.binance.com.evil.com/api/v3"},
+    {"private": "https://demo-api.binance.com@api.binance.com/api/v3"},
+    {"private": "https://api.binance.com/api/v3?x=demo-api.binance.com"},
+    {"private": "http://demo-api.binance.com/api/v3"},
+    {"private": "https://demo-api.binance.com:8443/api/v3"},
+    {"private": "https://[quebrada/api/v3"},
+    {"public": DEMO, "private": "https://api.binance.com/api/v1"},
+    {"public": DEMO, "private": "https://api.binance.com/api/v4"},
+    {"private": DEMO, "sapi": "https://api.binance.com/sapi/v1"},
+    {"private": DEMO, "fapiPrivate": "https://fapi.binance.com/fapi/v1"},
+    {"public": DEMO, "private": {"x": "https://api.binance.com/api/v3"}},
+    {"public": DEMO, "private": {"x": DEMO}},
+    {"public": DEMO, "private": None},
+    {}, None, DEMO, [DEMO],
+])
+def test_assert_demo_recusa(api):
+    ex = ClienteFalso()
+    ex.urls["api"] = api
+    with pytest.raises(RuntimeError, match="não está apontado para a Binance Demo"):
+        broker.assert_demo(ex)
+
+
+def test_assert_demo_recusa_cliente_sem_urls():
+    ex = ClienteFalso()
+    ex.urls = {}
+    with pytest.raises(RuntimeError):
+        broker.assert_demo(ex)
+
+
+@pytest.mark.parametrize("atributo", PROXIES)
+def test_assert_demo_recusa_proxy(atributo):
+    ex = ClienteFalso()
+    broker.assert_demo(ex)
+    setattr(ex, atributo, "https://evil.example/?u=")
+    with pytest.raises(RuntimeError):
+        broker.assert_demo(ex)
+
+
+@pytest.fixture
+def cliente_real(monkeypatch):
+    pytest.importorskip("ccxt")
+    monkeypatch.setattr(broker, "load_env", lambda *a: None)
+    monkeypatch.setenv("BINANCE_DEMO_API_KEY", f" {CHAVE}\n")
+    monkeypatch.setenv("BINANCE_DEMO_API_SECRET", f"{SEGREDO} \n")
+    return broker.make_exchange()
+
+
+def test_cliente_real_so_conhece_o_host_da_demo(cliente_real):
+    ex = cliente_real
+    assert set(ex.urls["api"]) == {"public", "private"}
+    assert {urlsplit(u).hostname for u in ex.urls["api"].values()} == {broker.DEMO_HOST}
+    assert ex.session.max_redirects == 0
+    assert (ex.apiKey, ex.secret) == (CHAVE, SEGREDO)
+    assert ex.options["defaultType"] == "spot" and ex.options["adjustForTimeDifference"] is True
+    assert ex.options["fetchMarkets"]["types"] == ["spot"]
+
+
+@pytest.mark.parametrize("atributo", PROXIES)
+def test_cliente_real_com_proxy_e_recusado(cliente_real, atributo):
+    setattr(cliente_real, atributo, "https://evil.example/")
+    with pytest.raises(RuntimeError):
+        broker.assert_demo(cliente_real)
+
+
+def test_ping_e_mercados_do_cliente_real_so_falam_com_a_demo(cliente_real):
+    """Transporte trocado em `session.request`: nada sai para a rede."""
+    import json
+
+    import requests
+    hosts, caminhos = set(), []
+    corpos = {"/api/v3/time": {"serverTime": TS}, "/api/v3/exchangeInfo": {"symbols": [MERCADO]},
+              "/api/v3/account": {"balances": [{"asset": "USDT", "free": "50", "locked": "0"}]}}
+
+    def pedir(metodo, url, **k):
+        u = urlsplit(url)
+        hosts.add(u.netloc)
+        caminhos.append(u.path)
+        r = requests.Response()
+        r.status_code, r.reason, r._content = 200, "OK", json.dumps(corpos[u.path]).encode()
+        return r
+    cliente_real.session.request = pedir
+
+    assert broker.ping(cliente_real) == {"server_time_ms": TS, "usdt_spot_pairs": 1, "usdt_free": 50.0}
+    assert broker.CorretoraDemo(cliente_real).notional_minimo("BTCUSDT") == 5.0
+    assert hosts == {broker.DEMO_HOST} and "/api/v3/account" in caminhos
+
+
+# --- linha de comando não vaza a chave ---
+
+@pytest.mark.parametrize("onde", ["make_exchange", "ping"])
+def test_erro_no_ping_nao_imprime_chave(monkeypatch, capsys, onde):
+    def quebrar(*a):
+        raise NetworkError(f"GET https://demo-api.binance.com/api/v3/account?signature=abc {CHAVE}")
+    monkeypatch.setattr(broker, "make_exchange", lambda: ClienteFalso())
+    monkeypatch.setattr(broker, onde, quebrar)
+    assert broker.principal(["ping"]) == 1
+    cap = capsys.readouterr()
+    texto = cap.out + cap.err
+    for proibido in (CHAVE, SEGREDO, "signature", "https://", "Traceback"):
+        assert proibido not in texto
+    assert texto.startswith("Erro: ") and "NetworkError" in texto and len(texto.splitlines()) == 1
+
+
+def test_principal_repassa_o_codigo_de_sucesso(monkeypatch, capsys):
+    monkeypatch.setattr(broker, "make_exchange", lambda: ClienteFalso())
+    assert broker.principal(["quote", "BTC/USDT"]) == 0
+    assert broker.principal([]) == 2
+
+
+# --- proteção pelo id do cliente ---
+
+def test_buscar_protecao_em_andamento():
+    c, ex = corretora(privateGetOrderList=lista())
+    assert c.buscar_protecao("BTCUSDT", "ag-1-p") == "77"
+    assert ex.chamadas[-1] == ("privateGetOrderList", ({"origClientOrderId": "ag-1-p"},))
+
+
+@pytest.mark.parametrize("resposta", [lista("ALL_DONE"), OrderNotFound("x"), lista(simbolo="PEPEUSDT")])
+def test_buscar_protecao_que_nao_esta_em_andamento(resposta):
+    assert corretora(privateGetOrderList=resposta)[0].buscar_protecao("BTCUSDT", "ag-1-p") is None
+
+
+# --- taxa desconhecida: estima em vez de deixar a compra sem stop ---
+
+@pytest.mark.parametrize("negocios", [[], ordem(filled=0.0005)["trades"], RequestTimeout("x"),
+                                      [{"amount": 0.001, "timestamp": None, "fee": None}]])
+def test_buscar_com_taxa_desconhecida_estima_na_moeda_base(negocios):
+    c, _ = corretora(fetch_order=ordem(trades=False), fetch_order_trades=negocios)
+    e = c.buscar_por_id_cliente("BTCUSDT", "ag-1")
+    assert (e.qtd, e.qtd_liquida, e.estado) == (0.001, 0.000999, "taxa_estimada")
+    assert e.taxa_usdt == pytest.approx(0.05)
+
+
+def test_conversao_de_bnb_que_falha_estima_a_taxa():
+    c, _ = corretora(create_order=ordem(taxas=((0.0001, "BNB"),)), fetch_ticker=RequestTimeout("x"))
+    e = c.comprar_mercado("BTCUSDT", 0.001, "ag-1")
+    assert (e.qtd_liquida, e.estado) == (0.000999, "taxa_estimada")
+    assert e.taxa_usdt == pytest.approx(0.05)
+
+
+def test_estimativa_nunca_reduz_taxa_base_ja_conhecida():
+    c, _ = corretora(create_order=ordem(taxas=((0.000005, "BTC"), (0.0001, "BNB"))),
+                     fetch_ticker=RequestTimeout("x"))
+    e = c.comprar_mercado("BTCUSDT", 0.001, "ag-1")
+    assert e.qtd_liquida == 0.000995 and e.taxa_usdt == pytest.approx(0.25)
+
+
+def test_venda_com_taxa_estimada_nao_reduz_a_quantidade():
+    c, _ = corretora(fetch_order=ordem(lado="sell", trades=False), fetch_order_trades=[])
+    e = c.buscar_por_id_cliente("BTCUSDT", "ag-1-s")
+    assert (e.qtd, e.qtd_liquida, e.estado) == (0.001, 0.001, "taxa_estimada")
+    assert e.taxa_usdt == pytest.approx(0.05)
+
+
+def test_protecao_executada_com_taxa_desconhecida_ainda_fecha():
+    alvo = ordem("11", tipo="LIMIT_MAKER", lado="sell", trades=False)
+    c, _ = corretora(privateGetOrderList=lista("ALL_DONE"), fetch_order_trades=[],
+                     fetch_order=pernas(alvo, ordem(status="expired", **VAZIA)))
+    estado, e = c.consultar_protecao("BTCUSDT", "77")
+    assert (estado, e.estado) == ("alvo", "taxa_estimada")

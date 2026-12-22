@@ -15,6 +15,7 @@ import os
 import sqlite3
 import unicodedata
 import urllib.error
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from decimal import ROUND_FLOOR, Decimal
@@ -31,6 +32,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 BRL_POR_USDT_PADRAO = 5.5
 _HISTORICO_BTC_DIAS = 400
+_ESPERA_ACOMPANHAR = 60  # segundos, se outra execução estiver em andamento
 _BTC = "BTCUSDT"
 _CRITERIOS = {1: "evidência, sinal executável e validade", 2: "valor esperado positivo",
               3: "entrada nova", 4: "risk gate"}
@@ -87,6 +89,36 @@ class Contexto:
     @property
     def get_json(self) -> data.GetJson:
         return _sem_get_json if self.args.sem_rede else self.deps.get_json
+
+
+class _Ocupado(Exception):
+    """Outro processo está com a trava de execução."""
+
+
+@contextmanager
+def _exclusivo(ctx: Contexto, espera: float):
+    """Uma execução por vez entre processos: envolve tudo que fala com a corretora.
+
+    A trava é uma transação num SQLite à parte: o sistema a solta mesmo se o processo morrer.
+    `ctx.agora` é lido de novo já com a trava, porque a espera pode ter sido longa.
+    """
+    caminho = str(ctx.deps.caminho_diario)
+    if caminho == ":memory:":  # diário só deste processo: não há com quem disputar
+        yield
+        return
+    Path(caminho).parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(f"{caminho}.lock.sqlite", timeout=espera, isolation_level=None)
+    try:
+        try:
+            con.execute("BEGIN EXCLUSIVE")
+        except sqlite3.OperationalError as e:
+            if e.sqlite_errorcode & 0xFF != sqlite3.SQLITE_BUSY:
+                raise
+            raise _Ocupado from None
+        ctx.agora = ctx.deps.agora()
+        yield
+    finally:
+        con.close()
 
 
 def _sem_get_json(url: str, params: dict | None = None):
@@ -173,13 +205,25 @@ def _desde(texto: str) -> datetime:
     return datetime.fromisoformat(texto).replace(tzinfo=timezone.utc)
 
 
-def _frames(ctx: Contexto, entradas: list[EntradaEstrategia]) -> tuple[dict, list[str]]:
-    """(frames[intervalo][simbolo], ["SIMBOLO (intervalo)" sem o último candle fechado])."""
+def _frames(ctx: Contexto, entradas: list[EntradaEstrategia],
+            abertos: list[sqlite3.Row] = ()) -> tuple[dict, list[str]]:
+    """(frames[intervalo][simbolo], ["SIMBOLO (intervalo)" sem o último candle fechado]).
+
+    `abertos`: trades cujos candles são precisos mesmo se o símbolo saiu do registro. Se a
+    estratégia também saiu, o intervalo é desconhecido e todos os do registro são carregados.
+    """
     pedidos: dict[tuple[str, str], datetime] = {}
     for e in entradas:
         desde = _desde(e.historico_desde)
         for simbolo in (*e.simbolos, _BTC):
             chave = (e.intervalo, simbolo)
+            pedidos[chave] = min(desde, pedidos.get(chave, desde))
+    intervalos = {e.id: e.intervalo for e in entradas}
+    for t in abertos:
+        desde = datetime.fromisoformat(t["candle_ts"])
+        do_trade = intervalos.get(t["estrategia_id"])
+        for intervalo in [do_trade] if do_trade else sorted({*intervalos.values()} or {"1d"}):
+            chave = (intervalo, t["simbolo"])
             pedidos[chave] = min(desde, pedidos.get(chave, desde))
     frames: dict = {}
     velhos = []
@@ -205,26 +249,42 @@ def _cotar(ctx: Contexto, simbolo: str) -> Cotacao:
     return mercado.cotacao_publica(simbolo, ctx.get_json, ctx.agora)
 
 
+def _cotar_varios(ctx: Contexto, simbolos: set[str],
+                  abertos: list[str]) -> dict[str, Cotacao]:
+    """Um símbolo sem preço não derruba os outros: vira aviso."""
+    cotacoes = {}
+    for simbolo in sorted(simbolos):
+        try:
+            if ctx.args.sem_rede:
+                raise OSError("modo sem rede")
+            cotacoes[simbolo] = _cotar(ctx, simbolo)
+        except Exception as e:  # noqa: BLE001
+            ctx.saida.avisos.append(
+                f"cotação indisponível para {simbolo} ({type(e).__name__})"
+                + (": a posição aberta conta pelo preço de entrada" if simbolo in abertos else ""))
+    return cotacoes
+
+
 def _taxa_do_dolar(ctx: Contexto) -> tuple[float, str]:
-    if ctx.args.brl_por_usdt is not None:
-        return ctx.args.brl_por_usdt, "informada em --brl-por-usdt"
+    """Só do BCB ou o padrão: a cotação define o capital, então não vem de quem chama."""
+    problema = "BCB indisponível"
     try:
         data_, valor = macro.serie_sgs(macro.SERIES["dolar"], macro.ULTIMOS, ctx.get_json,
                                        ctx.agora.date())[-1]
-        if valor > 0:
+        if diario.BRL_POR_USDT_MIN <= valor <= diario.BRL_POR_USDT_MAX:
             return valor, f"BCB SGS série 1 ({data_.isoformat()})"
+        problema = (f"valor do BCB fora da faixa de {diario.BRL_POR_USDT_MIN} a "
+                    f"{diario.BRL_POR_USDT_MAX}")
     except Exception:  # noqa: BLE001 - qualquer falha cai no valor padrão, com aviso
         pass
-    ctx.saida.avisos.append(f"cotação do dólar indisponível: conta iniciada com o padrão "
+    ctx.saida.avisos.append(f"cotação do dólar: {problema}; conta iniciada com o padrão "
                             f"{BRL_POR_USDT_PADRAO} BRL por USDT (fica congelada)")
-    return BRL_POR_USDT_PADRAO, f"padrão {BRL_POR_USDT_PADRAO} (BCB indisponível)"
+    return BRL_POR_USDT_PADRAO, f"padrão {BRL_POR_USDT_PADRAO} ({problema})"
 
 
 def _iniciar_conta(ctx: Contexto, con: sqlite3.Connection, limits: Limits) -> None:
     """Só a primeira vez grava capital e cotação."""
     if con.execute("SELECT 1 FROM conta WHERE id = 1").fetchone() is not None:
-        if ctx.args.brl_por_usdt is not None:
-            ctx.saida.avisos.append("--brl-por-usdt ignorado: a conta já tem a cotação congelada")
         return
     taxa, fonte = _taxa_do_dolar(ctx)
     diario.iniciar_conta(con, limits.capital_brl, taxa, fonte, ctx.agora)
@@ -329,25 +389,16 @@ def _oportunidades(ctx: Contexto) -> None:
     frames, velhos = _frames(ctx, entradas)
     sinais = varredura.varrer(entradas, frames, ctx.agora)
 
-    cotacoes: dict[str, Cotacao] = {}
-    for simbolo in sorted({s.simbolo for s in sinais}):
-        try:
-            if ctx.args.sem_rede:
-                raise OSError("modo sem rede")
-            cotacoes[simbolo] = _cotar(ctx, simbolo)
-        except Exception as e:  # noqa: BLE001 - um símbolo sem preço não derruba os outros
-            ctx.saida.avisos.append(f"cotação indisponível para {simbolo} ({type(e).__name__})")
-
     avaliacoes: list[Avaliacao] = []
     if sinais:
         con = diario.abrir(ctx.deps.caminho_diario)
         try:
-            if cotacoes or ctx.args.brl_por_usdt is not None:
+            abertos = diario.simbolos_abertos(con)
+            cotacoes = _cotar_varios(ctx, {s.simbolo for s in sinais} | set(abertos), abertos)
+            if cotacoes:  # cotação pública: o pico do patrimônio não é gravado aqui
                 _iniciar_conta(ctx, con, limits)
-            if cotacoes:
                 estado = diario.estado_da_conta(con, ctx.agora,
                                                 {s: c.ultimo for s, c in cotacoes.items()})
-                diario.atualizar_pico(con, estado.equity)
             else:  # sem preço nada chega ao risk gate, que é quem usa o estado
                 estado = risk.AccountState(0.0, 0.0, 0.0, 0.0)
             avaliacoes = selecao.selecionar(sinais, cotacoes, entradas, limits, estado, con,
@@ -403,8 +454,11 @@ def _propor(ctx: Contexto) -> None:
     con = diario.abrir(ctx.deps.caminho_diario)
     try:
         _iniciar_conta(ctx, con, limits)
+        abertos = diario.simbolos_abertos(con)
+        outras = _cotar_varios(ctx, set(abertos) - {simbolo}, abertos)
         av = execucao.propor(simbolo, limits=limits, con=con, corretora_ou_cotacao=cotacao,
-                             entradas=entradas, frames=frames, agora=ctx.agora)
+                             entradas=entradas, frames=frames, agora=ctx.agora,
+                             outras_cotacoes=outras)
     finally:
         con.close()
 
@@ -422,6 +476,11 @@ def _propor(ctx: Contexto) -> None:
 
 
 def _executar_demo(ctx: Contexto) -> None:
+    with _exclusivo(ctx, 0):
+        _executar_demo_travado(ctx)
+
+
+def _executar_demo_travado(ctx: Contexto) -> None:
     simbolo = ctx.args.simbolo
     entradas = _entradas(ctx)
     limits = load_limits(ctx.deps.caminho_limites)
@@ -458,16 +517,33 @@ def _executar_demo(ctx: Contexto) -> None:
 
 
 def _acompanhar(ctx: Contexto) -> None:
+    with _exclusivo(ctx, _ESPERA_ACOMPANHAR):
+        _acompanhar_travado(ctx)
+
+
+def _frames_para_saida(ctx: Contexto, abertos: list[sqlite3.Row]) -> dict:
+    """Saídas nunca são bloqueadas por falta de registro ou de candles: tudo vira aviso."""
     try:
-        frames, velhos = _frames(ctx, _entradas(ctx))
-        _avisar_velhos(ctx, velhos)
-    except Exception as e:  # noqa: BLE001 - saídas nunca são bloqueadas por falta de candles
-        frames = {}
+        entradas = _entradas(ctx)
+    except Exception as e:  # noqa: BLE001
+        entradas = []
+        ctx.saida.avisos.append(f"registro de estratégias ilegível ({type(e).__name__}): candles "
+                                "só das posições abertas")
+    try:
+        frames, velhos = _frames(ctx, entradas, abertos)
+    except Exception as e:  # noqa: BLE001
         ctx.saida.avisos.append(f"sem candles ({type(e).__name__}): a saída por tempo não será "
                                 "avaliada nesta rodada")
+        return {}
+    _avisar_velhos(ctx, velhos)
+    return frames
+
+
+def _acompanhar_travado(ctx: Contexto) -> None:
     corretora = ctx.deps.fabrica_corretora()
     con = diario.abrir(ctx.deps.caminho_diario)
     try:
+        frames = _frames_para_saida(ctx, diario.trades(con, "aberto"))
         notas = execucao.acompanhar(con=con, corretora=corretora, frames=frames, agora=ctx.agora)
     finally:
         con.close()
@@ -549,13 +625,6 @@ _AJUDA = {
 
 # ---- argumentos e erros ------------------------------------------------------------------
 
-def _positivo(texto: str) -> float:
-    valor = float(texto)
-    if not (math.isfinite(valor) and valor > 0):
-        raise argparse.ArgumentTypeError("precisa ser um número positivo")
-    return valor
-
-
 def _data_utc(texto: str) -> datetime:
     return datetime.combine(date.fromisoformat(texto), datetime.min.time(), timezone.utc)
 
@@ -566,8 +635,6 @@ def _parser() -> argparse.ArgumentParser:
                                  description="Agente de oportunidades (somente Binance Spot Demo).")
     ap.add_argument("--json", action="store_true", help="saída em JSON")
     ap.add_argument("--sem-rede", action="store_true", help="usa só o cache local")
-    ap.add_argument("--brl-por-usdt", type=_positivo, metavar="X",
-                    help="cotação para congelar o capital; só vale na primeira vez")
     sub = ap.add_subparsers(dest="comando", required=True, metavar="comando")
     for nome, ajuda in _AJUDA.items():
         p = sub.add_parser(nome, help=ajuda, description=ajuda, allow_abbrev=False)
@@ -588,6 +655,9 @@ def _frase_erro(e: Exception) -> str:
     if isinstance(e, broker.ErroCorretora):
         frase = f"Erro da corretora: {e}."
         return f"{frase} {_DEMO_SO_NO_PC}" if e.tipo == "ExchangeNotAvailable" else frase
+    if isinstance(e, _Ocupado):
+        return ("Outra execução do agente está em andamento: nada foi feito agora. Espere terminar "
+                "e rode de novo.")
     tipo = type(e).__name__
     if isinstance(e, urllib.error.HTTPError):
         if e.code == 451:

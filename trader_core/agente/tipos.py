@@ -7,6 +7,8 @@ from typing import Protocol, runtime_checkable
 
 from .. import risk
 
+TAXA_ESTIMADA = "taxa_estimada"  # `Execucao.estado` quando a corretora não informou a taxa
+
 
 @dataclass(frozen=True)
 class Cotacao:
@@ -104,7 +106,7 @@ class Execucao:
     preco_medio: float
     taxa_usdt: float
     em: datetime
-    estado: str
+    estado: str  # "executada"|TAXA_ESTIMADA
 
 
 @dataclass(frozen=True)
@@ -133,6 +135,9 @@ class Corretora(Protocol):
     def comprar_mercado(self, simbolo: str, qtd: float, id_cliente: str) -> Execucao: ...
     def proteger_oco(self, simbolo: str, qtd: float, stop: float, alvo: float,
                      id_cliente: str) -> Protecao: ...
+    def buscar_protecao(self, simbolo: str, id_cliente: str) -> str | None:
+        """id_lista da OCO em andamento com este id de cliente; None se não achou."""
+        ...
     def consultar_protecao(self, simbolo: str, id_lista: str) -> tuple[str, Execucao | None]:
         """Estado: "aberta"|"stop"|"alvo"|"cancelada"."""
         ...

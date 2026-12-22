@@ -78,3 +78,15 @@ def test_pausar_grava_utf8_com_acentos(tmp_path):
 
     dados = json.loads(caminho.read_text(encoding="utf-8"))
     assert dados["motivo"] == "queda brusca do BTC — revisão"
+
+
+def test_symlink_quebrado_conta_como_pausado(tmp_path):
+    caminho = tmp_path / "PAUSADO"
+    caminho.symlink_to(tmp_path / "nao-existe")
+    assert trava.pausado(caminho=caminho) == (True, "trava ilegível: tratado como pausado")
+
+
+def test_erro_ao_procurar_a_trava_conta_como_pausado(tmp_path):
+    """Só "arquivo não existe" quer dizer sem trava; aqui a pasta é um arquivo."""
+    (tmp_path / "journal").write_text("x", encoding="utf-8")
+    assert trava.pausado(caminho=tmp_path / "journal" / "PAUSADO")[0] is True

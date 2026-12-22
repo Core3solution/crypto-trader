@@ -354,3 +354,71 @@ def test_paridade_com_backtester(conta, limits, monkeypatch):
         if t.exit_reason != "fim dos dados":
             r = fechados[ids[(t.symbol, t.entry_time)]]
             assert (r["pnl"], r["r_multiplo"]) == (pytest.approx(t.pnl), pytest.approx(t.r_multiple))
+
+
+@pytest.mark.parametrize("taxa", [0.0001, 2.99, 10.01, 5000.0])
+def test_iniciar_conta_recusa_cotacao_fora_da_faixa_sem_gravar(con, taxa):
+    with pytest.raises(ValueError):
+        diario.iniciar_conta(con, 500, taxa, "a", AGORA)
+    assert con.execute("SELECT COUNT(*) FROM conta").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("taxa", [3.0, 10.0])
+def test_iniciar_conta_aceita_os_extremos_da_faixa(con, taxa):
+    assert diario.iniciar_conta(con, 500, taxa, "a", AGORA) == pytest.approx(500 / taxa)
+
+
+def test_id_cliente_muda_quando_o_diario_e_recriado(conta):
+    outro = diario.abrir(":memory:")
+    diario.iniciar_conta(outro, CAPITAL_BRL, BRL_USDT, "teste", AGORA + timedelta(milliseconds=1))
+    assert diario.id_cliente(conta, 1) == f"ag{int(AGORA.timestamp() * 1000):x}-1"
+    assert diario.id_cliente(conta, 1) != diario.id_cliente(outro, 1)
+    outro.close()
+
+
+def test_id_cliente_cabe_no_limite_da_corretora(conta):
+    from trader_core import broker
+    for sufixo in ("", "-p", "-p-alvo", "-p-stop", "-s", "-s5"):
+        broker.CorretoraDemo._validar_id(diario.id_cliente(conta, 999_999_999) + sufixo)
+
+
+def test_id_cliente_exige_conta(con):
+    with pytest.raises(ValueError):
+        diario.id_cliente(con, 1)
+
+
+def _aberto_sem_id(con):
+    tid = diario.abrir_trade(con, None, sinal(), 0.2, 1.0, "ag-x", AGORA)
+    diario.confirmar_entrada(con, tid, execucao(0.2, 100.0, AGORA), None)
+    return tid
+
+
+def test_gravar_protecao(conta):
+    tid = _aberto_sem_id(conta)
+    diario.gravar_protecao(conta, tid, "lista-9")
+    [t] = diario.trades(conta)
+    assert (t["estado"], t["id_protecao"]) == ("aberto", "lista-9")
+    with pytest.raises(ValueError):   # nunca troca o id que já existe
+        diario.gravar_protecao(conta, tid, "lista-10")
+    assert diario.trades(conta)[0]["id_protecao"] == "lista-9"
+
+
+@pytest.mark.parametrize("valor", ["", None])
+def test_gravar_protecao_recusa_id_vazio(conta, valor):
+    with pytest.raises(ValueError):
+        diario.gravar_protecao(conta, _aberto_sem_id(conta), valor)
+
+
+def test_gravar_protecao_so_em_trade_aberto(conta):
+    tid = diario.abrir_trade(conta, None, sinal(), 0.2, 1.0, "ag-y", AGORA)
+    with pytest.raises(ValueError):
+        diario.gravar_protecao(conta, tid, "lista-1")
+    with pytest.raises(ValueError):
+        diario.gravar_protecao(conta, 999, "lista-1")
+
+
+def test_simbolos_abertos(conta):
+    abrir_aberto(conta, simbolo="SOLUSDT")
+    ida_e_volta(conta, 1.0, AGORA)
+    diario.abrir_trade(conta, None, sinal("ETHUSDT"), 0.2, 1.0, "ag-z", AGORA)
+    assert diario.simbolos_abertos(conta) == ["ETHUSDT", "SOLUSDT"]
