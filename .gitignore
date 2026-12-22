@@ -8,3 +8,5 @@ journal/*.sqlite
 data/
 reports/
 *.egg-info/
+journal/PAUSADO
+journal/*.sqlite-*
