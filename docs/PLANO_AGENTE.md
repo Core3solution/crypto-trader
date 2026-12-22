@@ -271,3 +271,12 @@ get_json_falso(respostas: dict) -> get_json(url, params=None)   # chaves = trech
 - `consultar_protecao` pode devolver `("cancelada", Execucao)` (uma perna vendeu só parte): o restante está sem proteção e deve ser vendido a mercado.
 - `cancelar_protecao` de lista já encerrada dá erro: consulte o estado antes de cancelar.
 - Trate qualquer `Exception` da corretora (a falsa levanta `RuntimeError`/`ValueError`; a real, `ErroCorretora`, que herda de `RuntimeError`).
+
+## Onda 2 pronta: notas para seleção, execução e CLI
+
+- `varrer` descarta dados velhos em silêncio e NÃO filtra por evidência nem por executabilidade: sinais `em_papel` e short (`executavel=False`) vêm na lista. A seleção elimina sinal não executável no critério 1, com o motivo do sinal.
+- Para explicar "nenhuma oportunidade", a CLI confere o frescor com o `fresco` de `mercado.candles` e informa "dados desatualizados" por símbolo.
+- `valido_ate` precisa ser conferido por quem executa (`agora <= valido_ate`), ou varra de novo com o `agora` atual.
+- Frames: `frames[intervalo][simbolo]`, coluna `ts` com fuso UTC, carregados desde `entrada.historico_desde`, com `BTCUSDT` presente no intervalo quando há regime. Uma linha além do último candle fechado invalida o frame.
+- `ficha.montar(simbolo, cotacao, sinal, entrada_reg, limits)` já gera os avisos (spread, volume, não executável, preço além do stop/alvo, sem estimativa de acerto).
+- A CLI lê `ESTUDOS_DIR` do ambiente (depois de `broker.load_env()`), sem imprimir outras variáveis.
