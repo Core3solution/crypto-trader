@@ -1,0 +1,5 @@
+dados/
+cache/
+.venv/
+resultados/fumaca/
+*.log
