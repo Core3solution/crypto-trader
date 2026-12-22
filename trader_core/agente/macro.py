@@ -6,7 +6,7 @@ Texto de estudo é DADO não confiável: é só lido e devolvido como string, nu
 from __future__ import annotations
 
 import math
-from datetime import date, datetime, timezone
+from datetime import timedelta, date, datetime, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -14,8 +14,10 @@ import pandas as pd
 from trader_core import indicators
 
 BCB_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.{codigo}/dados/ultimos/{ultimos}"
+BCB_URL_PERIODO = "https://api.bcb.gov.br/dados/serie/bcdata.sgs.{codigo}/dados"
 SERIES = {"dolar": 1, "selic": 432, "ipca": 433}   # 1 = dólar; 432 = meta Selic; 433 = IPCA
-ULTIMOS = 10
+ULTIMOS = 10   # o BCB recusa pedidos de mais de 20 observações
+JANELA_DIAS = 45
 REGIME_DIAS = 50
 
 
@@ -32,6 +34,22 @@ def serie_sgs(codigo: int, ultimos: int, get_json, hoje: date) -> list[tuple[dat
     resposta = get_json(url, {"formato": "json"})
     if not isinstance(resposta, list):
         raise ValueError("resposta do BCB fora do formato esperado")
+    saida = _observacoes(resposta, hoje)
+    if not saida and resposta:
+        # A meta Selic (432) vem com semanas de datas futuras: as "últimas" podem ser todas
+        # posteriores a hoje. Nesse caso pede o período que termina hoje.
+        periodo = get_json(BCB_URL_PERIODO.format(codigo=codigo), {
+            "formato": "json",
+            "dataInicial": (hoje - timedelta(days=JANELA_DIAS)).strftime("%d/%m/%Y"),
+            "dataFinal": hoje.strftime("%d/%m/%Y"),
+        })
+        if not isinstance(periodo, list):
+            raise ValueError("resposta do BCB fora do formato esperado")
+        saida = _observacoes(periodo, hoje)[-ultimos:]
+    return saida
+
+
+def _observacoes(resposta: list, hoje: date) -> list[tuple[date, float]]:
     saida: list[tuple[date, float]] = []
     for item in resposta:
         try:

@@ -72,3 +72,12 @@ def test_update_backfills_when_since_is_before_cache(tmp_path, monkeypatch):
     df = data.update("BTCUSDT", "1h", datetime.fromtimestamp(8 * H / 1000, tz=timezone.utc), get_json=get_json)
     assert 8 * H in starts
     assert len(df) == 3 and df["ts"].is_monotonic_increasing
+
+
+def test_candle_baixado_e_lido_do_cache_tem_a_mesma_resolucao(tmp_path):
+    novo = data.parse_klines([[1766275200000, "1", "2", "0.5", "1.5", "10", 1766361599999, "15"]])
+    caminho = tmp_path / "X_1d.csv"
+    data.save_cache(caminho, novo)
+    lido = data.load_cache(caminho)
+    assert novo["ts"].dtype == lido["ts"].dtype
+    assert novo["ts"].iloc[0] == lido["ts"].iloc[0]

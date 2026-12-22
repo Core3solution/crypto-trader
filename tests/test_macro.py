@@ -228,3 +228,14 @@ def test_panorama_inclui_estudos(tmp_path):
     get = get_json_falso({"bcdata.sgs.": []})
     r = macro.panorama(get, _btc_diario([100.0 + i for i in range(60)]), AGORA, tmp_path)
     assert r["estudos"] == [{"arquivo": "e.md", "texto": "estudo", "confiavel": False}]
+
+
+def test_serie_sgs_com_todas_as_ultimas_no_futuro_pede_o_periodo_ate_hoje():
+    def resposta(url, params):
+        if "ultimos" in url:
+            return [{"data": "18/01/2027", "valor": "13.75"}, {"data": "19/01/2027", "valor": "13.75"}]
+        assert params["dataFinal"] == "22/12/2026" and params["dataInicial"] == "07/11/2026"
+        return [{"data": "21/12/2026", "valor": "13.75"}, {"data": "22/12/2026", "valor": "13.75"}]
+    get = get_json_falso({"bcdata.sgs.432/": resposta})
+    assert macro.serie_sgs(432, 10, get, date(2026, 12, 22))[-1] == (date(2026, 12, 22), 13.75)
+    assert len(get.urls) == 2

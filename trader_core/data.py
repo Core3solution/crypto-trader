@@ -42,13 +42,16 @@ def _http_get_json(url: str, params: dict) -> list:
         return json.loads(resp.read().decode())
 
 
+TS_UNIT = "us"   # mesma resolução para candle baixado e candle lido do cache (merge_asof exige)
+
+
 def parse_klines(rows: list) -> pd.DataFrame:
     """Converte o formato da Binance ([openTime, o, h, l, c, v, closeTime, quoteVol, ...])."""
     df = pd.DataFrame(
         [(r[0], r[1], r[2], r[3], r[4], r[5], r[7]) for r in rows],
         columns=COLUMNS,
     )
-    df["ts"] = pd.to_datetime(df["ts"].astype("int64"), unit="ms", utc=True)
+    df["ts"] = pd.to_datetime(df["ts"].astype("int64"), unit="ms", utc=True).dt.as_unit(TS_UNIT)
     for c in COLUMNS[1:]:
         df[c] = df[c].astype(float)
     return df
@@ -86,7 +89,7 @@ def load_cache(path: Path) -> pd.DataFrame:
     if not Path(path).exists():
         return pd.DataFrame(columns=COLUMNS)
     df = pd.read_csv(path)
-    df["ts"] = pd.to_datetime(df["ts"], utc=True)
+    df["ts"] = pd.to_datetime(df["ts"], utc=True).dt.as_unit(TS_UNIT)
     return df
 
 
