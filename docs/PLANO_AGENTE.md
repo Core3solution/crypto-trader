@@ -240,3 +240,34 @@ get_json_falso(respostas: dict) -> get_json(url, params=None)   # chaves = trech
 - URL sem resposta programada levanta `AssertionError` (cuidado com `except Exception` no código testado).
 - Valores fixos: `Execucao.lado` é `"compra"` ou `"venda"`; `Execucao.estado` é `"executada"`; `Sinal.lado` é `"long"` ou `"short"`.
 - Fixtures em `tests/conftest.py`: `limits`, `con` (diário em memória), `entrada_aprovada`, `entrada_em_papel`, além de `make_bars`.
+
+## Onda 1 pronta: o que os módulos seguintes precisam saber
+
+**Diário (`diario.py`)**
+- Datas em texto ISO-8601 UTC; leia com `datetime.fromisoformat`. Data sem fuso levanta `ValueError`.
+- `trades(con, estado=None)` devolve `sqlite3.Row` por nome de coluna, em ordem de `id`. Há uma coluna extra, `qtd_liquida` (NULL em `enviando`): venda sempre `qtd_liquida`.
+- `id_cliente` é UNIQUE: use `ag-{proposta_id}` na compra, `ag-{proposta_id}-s` na saída e `ag-{proposta_id}-p` na OCO.
+- Sinal ou `id_cliente` repetido em `abrir_trade` levanta `sqlite3.IntegrityError`.
+- Transições: `confirmar_entrada` só de `enviando`; `cancelar_trade` só de `enviando` (ordem nunca executada); `fechar_trade` só de `aberto`. Se a OCO falhar e houver venda a mercado: `confirmar_entrada(..., id_protecao=None)` e depois `fechar_trade`.
+- `estado_da_conta` não grava: quem chama faz `atualizar_pico(con, estado.equity)`. Sem `iniciar_conta`, levanta `ValueError`.
+- `ja_operado` vale também para trade cancelado.
+- `propostas.resultado`: `aprovada` (critério None), `bloqueada` (critério 4), `eliminada` (1 a 3). `motivos_json` é lista JSON.
+- `trades.regime_btc` fica NULL nesta rodada.
+
+**Registro (`registro.py`)**
+- `carregar` levanta `ValueError` para qualquer problema. `status`: `em_papel`, `aprovada` ou `aposentada`.
+- `tem_evidencia` não exige `taxa_acerto`: aprovada com `taxa_acerto` nulo passa no critério 1, fica com `ev_r=None` e o critério 2 DEVE eliminá-la.
+- `construir(e, btc)` devolve um objeto que sempre tem `exit_signal`; não use `hasattr` para recusar.
+- O regime é fixado na construção: construa de novo a cada varredura e confira o frescor do BTC (BTC velho = nenhum sinal).
+- Sinal: `d = estrategia.prepare(df.reset_index(drop=True).copy()); s = estrategia.signal(d, len(d) - 1)`; `s` é `backtest.Signal` (`stop`, `target`, `max_bars`, `note`, `side`). O `Breakout` precisa de pelo menos 200 candles.
+
+**Mercado (`mercado.py`)**: `piso(agora, intervalo)`, `candles(...) -> (df, fresco)`, `cotacao_publica`, `validar_simbolo`. `cotacao_publica` deixa propagar a exceção de rede.
+
+**Trava (`trava.py`)**: `pausado(caminho) -> (bool, motivo)`; qualquer dúvida = pausado.
+
+**Corretora real (`broker.CorretoraDemo`, `broker.ErroCorretora`)** difere da falsa em pontos que `execucao.py` precisa tratar:
+- `ErroCorretora` tem `.tipo` e `.incerto`. Com `incerto=True` a ordem pode ter chegado: reconcilie com `buscar_por_id_cliente` antes de repetir ou vender; não cancele o trade no primeiro `None` (deixe em `enviando` para o `acompanhar`).
+- Compra parcial devolve só o executado: use `Execucao.qtd` e `Execucao.qtd_liquida`, nunca a quantidade pedida.
+- `consultar_protecao` pode devolver `("cancelada", Execucao)` (uma perna vendeu só parte): o restante está sem proteção e deve ser vendido a mercado.
+- `cancelar_protecao` de lista já encerrada dá erro: consulte o estado antes de cancelar.
+- Trate qualquer `Exception` da corretora (a falsa levanta `RuntimeError`/`ValueError`; a real, `ErroCorretora`, que herda de `RuntimeError`).

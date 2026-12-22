@@ -1,0 +1,30 @@
+{
+  "versao": 1,
+  "estrategias": [
+    {
+      "id": "rompimento_diario_regime_btc",
+      "descricao": "Rompimento diário da máxima de 20 dias com volume, só compra quando o BTC fecha acima da média de 50 dias",
+      "classe": "breakout",
+      "parametros": {},
+      "intervalo": "1d",
+      "composicao": "regime_switch",
+      "regime_dias": 50,
+      "simbolos": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "ADAUSDT",
+                   "AVAXUSDT", "LINKUSDT", "LTCUSDT", "DOTUSDT", "TRXUSDT", "BCHUSDT"],
+      "historico_desde": "2023-01-01",
+      "lados_executaveis": ["long"],
+      "status": "em_papel",
+      "evidencia": {
+        "tipo": "papel",
+        "onde": "journal/paper/ULTIMO.md",
+        "inicio": "2026-12-17",
+        "trades_fora_amostra": 0,
+        "expectativa_r": null,
+        "taxa_acerto": null,
+        "profit_factor": null,
+        "drawdown_max_pct": null,
+        "atualizado_em": "2026-12-21"
+      }
+    }
+  ]
+}
