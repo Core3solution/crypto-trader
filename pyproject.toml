@@ -12,4 +12,4 @@ dev = ["pytest>=8"]
 testpaths = ["tests"]
 
 [tool.setuptools]
-packages = ["trader_core"]
+packages = ["trader_core", "trader_core.agente"]

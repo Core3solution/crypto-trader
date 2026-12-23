@@ -28,3 +28,20 @@ python -m trader_core.broker quote PEPE/USDT # preço, spread e volume 24h
 
 Endpoints usados (documentação oficial):
 https://developers.binance.com/docs/binance-spot-api-docs/demo-mode/general-info
+
+## Depois de criar a chave
+
+Estes passos rodam no seu computador, depois de preencher o `.env`:
+
+```bash
+python -m trader_core.broker ping                # confirma a conexão; não envia ordem
+python -m trader_core.agente estudar             # panorama macro e resumos de estudo
+python -m trader_core.agente varrer              # sinais no último candle fechado
+python -m trader_core.agente oportunidades       # o que passa nos quatro critérios
+```
+
+Atenção:
+
+- A Binance Demo recusa acesso a partir da nuvem (HTTP 451). Por isso, ordens na demo só rodam no seu PC.
+- A chave é digitada só por você, no arquivo `.env`. Nunca cole a chave no chat.
+- A chave não pode ter permissão de saque.

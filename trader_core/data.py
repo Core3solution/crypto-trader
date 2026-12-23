@@ -42,13 +42,16 @@ def _http_get_json(url: str, params: dict) -> list:
         return json.loads(resp.read().decode())
 
 
+TS_UNIT = "us"   # mesma resolução para candle baixado e candle lido do cache (merge_asof exige)
+
+
 def parse_klines(rows: list) -> pd.DataFrame:
     """Converte o formato da Binance ([openTime, o, h, l, c, v, closeTime, quoteVol, ...])."""
     df = pd.DataFrame(
         [(r[0], r[1], r[2], r[3], r[4], r[5], r[7]) for r in rows],
         columns=COLUMNS,
     )
-    df["ts"] = pd.to_datetime(df["ts"].astype("int64"), unit="ms", utc=True)
+    df["ts"] = pd.to_datetime(df["ts"].astype("int64"), unit="ms", utc=True).dt.as_unit(TS_UNIT)
     for c in COLUMNS[1:]:
         df[c] = df[c].astype(float)
     return df
@@ -86,7 +89,7 @@ def load_cache(path: Path) -> pd.DataFrame:
     if not Path(path).exists():
         return pd.DataFrame(columns=COLUMNS)
     df = pd.read_csv(path)
-    df["ts"] = pd.to_datetime(df["ts"], utc=True)
+    df["ts"] = pd.to_datetime(df["ts"], utc=True).dt.as_unit(TS_UNIT)
     return df
 
 
@@ -102,7 +105,11 @@ def save_cache(path: Path, new: pd.DataFrame) -> pd.DataFrame:
 
 
 def update(symbol: str, interval: str, since: datetime, get_json: GetJson = _http_get_json) -> pd.DataFrame:
-    """Completa o cache a partir do último candle salvo (ou de `since`)."""
+    """Completa o cache a partir do último candle salvo (ou de `since`).
+
+    O último salvo é baixado de novo: com o relógio do PC adiantado, ele pode ter sido gravado
+    antes de fechar.
+    """
     path = cache_path(symbol, interval)
     old = load_cache(path)
     start = int(since.timestamp() * 1000)
@@ -110,7 +117,7 @@ def update(symbol: str, interval: str, since: datetime, get_json: GetJson = _htt
         first = int(old["ts"].iloc[0].timestamp() * 1000)
         if start < first:  # pediram histórico anterior ao cache: preenche para trás
             save_cache(path, fetch_klines(symbol, interval, start, end_ms=first, get_json=get_json))
-        start = max(start, int(old["ts"].iloc[-1].timestamp() * 1000) + interval_ms(interval))
+        start = max(start, int(old["ts"].iloc[-1].timestamp() * 1000))
     new = fetch_klines(symbol, interval, start, get_json=get_json)
     return save_cache(path, new)
 
