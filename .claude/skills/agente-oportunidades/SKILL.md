@@ -102,3 +102,5 @@ Cada avaliação informa em qual critério a proposta foi eliminada. A ordem é 
 - Em português, com frases curtas.
 - O resultado primeiro, depois os motivos.
 - Se algo falhou ou ficou sem rodar, diga isso claramente.
+
+Travas de prudência (`trader_core/agente/prudencia.py`, explicadas em `docs/AGENTE.md`): custo maior fora das grandes, stop mínimo de 1,5 ATR e filtros de "não compre". Nunca as remova para liberar um sinal.

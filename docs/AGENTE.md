@@ -11,6 +11,17 @@ Este guia é para o dono do projeto. Não é preciso saber programar.
 - Envia ordens de simulação à Binance Demo, somente quando você pedir.
 - Guarda tudo em um diário e ajuda a revisar os resultados.
 
+## Travas tiradas do estudo de padrões
+
+Só apertam o agente. Os limites de risco e a estratégia em papel continuam iguais.
+
+- **Custo por moeda (slippage por lado):** grandes (BTC, ETH, SOL, XRP, BNB) 0,05%; médias (ADA, AVAX, LINK, LTC, TRX) 0,15%; pequenas e memes 0,50%. Vale o maior entre esse número e o dos limites.
+- **Stop mínimo:** sinal com stop a menos de 1,5 ATR é barrado, porque o ruído normal do preço o atinge.
+- **Não compre:** moeda recém-listada; fora das grandes, com o Bitcoin abaixo da média de 50 dias, depois de queda forte ou com pico de volume em queda.
+- **Ordem mínima:** com R$ 500, em geral só as grandes passam do mínimo de 5 USDT.
+
+Ficaram de fora os filtros de fluxo das moedas grandes (contratos em aberto, venda líquida e compra agressora), porque o agente não coleta esses dados.
+
 ## O que o agente não faz
 
 - Não usa dinheiro real. O código recusa qualquer endereço que não seja a Binance Demo.

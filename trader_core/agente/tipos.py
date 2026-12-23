@@ -37,6 +37,7 @@ class Sinal:
     nota: str
     executavel: bool
     motivo_nao_executavel: str = ""
+    atr: float | None = None
 
 
 @dataclass(frozen=True)

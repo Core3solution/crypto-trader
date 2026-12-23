@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from .. import backtest, risk
 from ..limits import Limits
+from . import prudencia
 from .tipos import Cotacao, EntradaEstrategia, Ficha, Sinal
 
 
@@ -13,19 +14,23 @@ def montar(simbolo: str, cotacao: Cotacao, sinal: Sinal | None,
            entrada_reg: EntradaEstrategia | None, limits: Limits) -> Ficha:
     tipo = backtest.kind_of(simbolo)
     entrada = cotacao.ask
-    custo = 2 * (limits.fees["taker_pct"] + limits.assumed_slippage_pct[tipo])
+    slip = prudencia.slippage_pct(simbolo)
+    custo = 2 * (limits.fees["taker_pct"] + max(limits.assumed_slippage_pct[tipo], slip))
 
     stop = alvo = risco = ganho = rr = None
     if sinal is not None:
         stop, alvo = sinal.stop, sinal.alvo
-        risco = risk.risk_per_unit(limits, entrada, stop, tipo)
-        ganho = risk.reward_per_unit(limits, entrada, alvo, tipo)
+        risco = risk.risk_per_unit(limits, entrada, stop, tipo, slip)
+        ganho = risk.reward_per_unit(limits, entrada, alvo, tipo, slip)
         rr = ganho / risco if risco > 0 else None
 
     p = entrada_reg.evidencia.taxa_acerto if entrada_reg is not None else None
     ev = p * rr - (1 - p) if p is not None and rr is not None else None
 
     avisos: list[str] = []
+    if prudencia.classe(simbolo) != "grande":
+        avisos.append("fora das grandes: custo maior assumido, e com R$ 500 a ordem pode ficar "
+                      f"abaixo do mínimo de {limits.min_order_usdt:g} USDT")
     if cotacao.spread_pct > limits.max_spread_pct:
         avisos.append(f"spread {cotacao.spread_pct:.2f}% acima do limite de {limits.max_spread_pct}%")
     if cotacao.volume_24h_usd < limits.min_volume_24h_usd[tipo]:

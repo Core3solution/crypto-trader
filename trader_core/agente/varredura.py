@@ -7,7 +7,7 @@ import pandas as pd
 
 from .. import data
 from ..backtest import kind_of
-from . import mercado, registro
+from . import mercado, prudencia, registro
 from .tipos import EntradaEstrategia, Sinal
 
 _BTC = "BTCUSDT"
@@ -45,13 +45,17 @@ def varrer(entradas: list[EntradaEstrategia],
             if s is None:
                 continue
             candle_ts = d["ts"].iloc[-1].to_pydatetime()
-            executavel = s.side in entrada.lados_executaveis
+            if s.side not in entrada.lados_executaveis:
+                motivo = _MOTIVO_SEM_SHORT
+            else:
+                motivo = prudencia.bloqueio(simbolo, s.stop, d, btc) or ""
+            atr = prudencia.atr(d)
             sinais.append(Sinal(
                 estrategia_id=entrada.id, simbolo=simbolo, lado=s.side, tipo=kind_of(simbolo),
                 candle_ts=candle_ts, valido_ate=candle_ts + 2 * passo,
                 fechamento=float(d["close"].iloc[-1]), stop=s.stop, alvo=s.target,
-                max_barras=s.max_bars, nota=s.note, executavel=executavel,
-                motivo_nao_executavel="" if executavel else _MOTIVO_SEM_SHORT))
+                max_barras=s.max_bars, nota=s.note, executavel=not motivo,
+                motivo_nao_executavel=motivo, atr=atr))
     return sorted(sinais, key=lambda s: (s.estrategia_id, s.simbolo))
 
 

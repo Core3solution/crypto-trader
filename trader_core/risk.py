@@ -39,6 +39,7 @@ class OrderProposal:
     volume_24h_usd: float
     now: datetime
     side: str = "long"           # "short" só passa se limits.allow_short (hoje: só em backtest)
+    slippage_pct: float = 0.0    # piso por ativo: só aumenta o custo, nunca reduz o dos limites
 
 
 @dataclass
@@ -56,25 +57,28 @@ class Verdict:
     sizing: Sizing | None = None
 
 
-def _costs(limits: Limits, kind: str) -> tuple[float, float]:
+def _costs(limits: Limits, kind: str, min_slippage_pct: float = 0.0) -> tuple[float, float]:
     fee = limits.fees["taker_pct"] / 100
-    slip = limits.assumed_slippage_pct[kind] / 100
+    slip = max(limits.assumed_slippage_pct[kind], min_slippage_pct) / 100
     return fee, slip
 
 
-def risk_per_unit(limits: Limits, entry: float, stop: float, kind: str) -> float:
+def risk_per_unit(limits: Limits, entry: float, stop: float, kind: str,
+                    min_slippage_pct: float = 0.0) -> float:
     """Perda por unidade se o stop for atingido (vale para compra e venda: usa a distância)."""
-    fee, slip = _costs(limits, kind)
+    fee, slip = _costs(limits, kind, min_slippage_pct)
     return abs(entry - stop) + (entry + stop) * (fee + slip)
 
 
-def reward_per_unit(limits: Limits, entry: float, target: float, kind: str) -> float:
-    fee, slip = _costs(limits, kind)
+def reward_per_unit(limits: Limits, entry: float, target: float, kind: str,
+                    min_slippage_pct: float = 0.0) -> float:
+    fee, slip = _costs(limits, kind, min_slippage_pct)
     return abs(target - entry) - (entry + target) * (fee + slip)
 
 
-def size_position(limits: Limits, state: AccountState, entry: float, stop: float, kind: str) -> Sizing:
-    unit_risk = risk_per_unit(limits, entry, stop, kind)
+def size_position(limits: Limits, state: AccountState, entry: float, stop: float, kind: str,
+                  min_slippage_pct: float = 0.0) -> Sizing:
+    unit_risk = risk_per_unit(limits, entry, stop, kind, min_slippage_pct)
     budget = state.equity * limits.risk_per_trade_pct[kind] / 100
     caps = {
         "risk_per_trade_pct": budget / unit_risk * entry,
@@ -91,10 +95,10 @@ def _invalid_numbers(state: AccountState, order: OrderProposal) -> bool:
     """NaN passa por qualquer comparação de limite; por isso é barrado antes de todas."""
     numbers = (order.entry, order.stop, order.target, order.spread_pct, order.volume_24h_usd,
                state.start_equity, state.equity, state.peak_equity, state.cash,
-               state.pnl_today, state.pnl_week)
+               state.pnl_today, state.pnl_week, order.slippage_pct)
     return (not all(math.isfinite(n) for n in numbers)
             or min(order.entry, order.stop, order.target, state.equity) <= 0
-            or order.spread_pct < 0)
+            or order.spread_pct < 0 or order.slippage_pct < 0)
 
 
 def check_order(limits: Limits, state: AccountState, order: OrderProposal) -> Verdict:
@@ -123,8 +127,9 @@ def check_order(limits: Limits, state: AccountState, order: OrderProposal) -> Ve
     if reasons:
         return Verdict(False, reasons)
 
-    rr = reward_per_unit(limits, order.entry, order.target, order.kind) / risk_per_unit(
-        limits, order.entry, order.stop, order.kind)
+    slip = order.slippage_pct
+    rr = reward_per_unit(limits, order.entry, order.target, order.kind, slip) / risk_per_unit(
+        limits, order.entry, order.stop, order.kind, slip)
     if rr < limits.min_reward_risk:
         reasons.append(f"R:R depois de taxas {rr:.2f} abaixo do mínimo {limits.min_reward_risk}")
 
@@ -156,7 +161,7 @@ def check_order(limits: Limits, state: AccountState, order: OrderProposal) -> Ve
         reasons.append("volume 24h abaixo do mínimo de liquidez")
 
     available = state.cash - state.equity * limits.min_cash_reserve_pct / 100
-    sizing = size_position(limits, state, order.entry, order.stop, order.kind)
+    sizing = size_position(limits, state, order.entry, order.stop, order.kind, slip)
     if available < limits.min_order_usdt:
         reasons.append("reserva de caixa insuficiente para nova posição")
     elif sizing.notional < limits.min_order_usdt:

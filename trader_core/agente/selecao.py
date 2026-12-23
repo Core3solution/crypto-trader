@@ -16,7 +16,7 @@ from datetime import datetime
 
 from .. import risk
 from ..limits import Limits
-from . import diario, ficha, registro
+from . import diario, ficha, prudencia, registro
 from .tipos import Avaliacao, Cotacao, EntradaEstrategia, Ficha, Sinal
 
 
@@ -59,7 +59,7 @@ def selecionar(sinais: list[Sinal], cotacoes: dict[str, Cotacao],
         veredito = risk.check_order(limits, simulado, risk.OrderProposal(
             symbol=f.simbolo, kind=f.tipo, entry=f.entrada, stop=f.stop, target=f.alvo, qty=None,
             spread_pct=f.cotacao.spread_pct, volume_24h_usd=f.cotacao.volume_24h_usd,
-            now=agora, side="long"))
+            now=agora, side="long", slippage_pct=prudencia.slippage_pct(f.simbolo)))
         if not veredito.passed:
             eliminadas.append(Avaliacao(f, estrategia_id, 4, tuple(veredito.reasons), veredito))
             continue
@@ -88,6 +88,8 @@ def _criterios_1_a_3(sinal: Sinal, entrada: EntradaEstrategia | None, f: Ficha,
         motivos.append(sinal.motivo_nao_executavel or "sinal não executável: só compra")
     if agora > sinal.valido_ate:
         motivos.append("sinal vencido")
+    if sinal.atr is not None and f.entrada - sinal.stop < prudencia.STOP_MINIMO_ATR * sinal.atr:
+        motivos.append("preço atual deixou o stop a menos de 1,5 ATR")
     if motivos:
         return 1, tuple(motivos)
 
