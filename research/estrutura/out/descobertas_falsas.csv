@@ -1,0 +1,9 @@
+item,valor
+celulas_testadas,3000
+significativas_desc_positivas,333
+significativas_desc_negativas,5
+significativas_val_positivas,0
+significativas_val_negativas,47
+combinacoes_nas_duas_janelas,1500
+liquido_positivo_nas_duas,19
+positivo_e_significativo_nas_duas,0

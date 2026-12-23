@@ -1,0 +1,187 @@
+regra,horizonte,modo,atraso_barras_4h,janela,retorno_total,sharpe,max_drawdown,exposicao_media,por_ano
+"OIxpreco 24h | preco cai, OI cai",4h,comprar,0,descoberta,-0.9974,-5.1141,-0.9973,0.2593,2020:-36.1% 2021:-55.5% 2022:-93.3% 2023:-86.3%
+"OIxpreco 24h | preco cai, OI cai",4h,comprar,0,validacao,-0.9868,-6.8252,-0.9869,0.2798,2024:-86.9% 2025:-90.0%
+"OIxpreco 24h | preco cai, OI cai",4h,comprar,1,descoberta,-0.9975,-5.0066,-0.9975,0.2590,2020:-34.2% 2021:-56.4% 2022:-93.9% 2023:-85.8%
+"OIxpreco 24h | preco cai, OI cai",4h,comprar,1,validacao,-0.9863,-6.9352,-0.9864,0.2795,2024:-86.8% 2025:-89.6%
+"OIxpreco 24h | preco cai, OI cai",4h,sempre,0,descoberta,-1.0000,-9.9190,-1.0000,0.9990,2020:-72.7% 2021:-99.8% 2022:-100.0% 2023:-100.0%
+"OIxpreco 24h | preco cai, OI cai",4h,sempre,0,validacao,-1.0000,-12.1377,-1.0000,0.9991,2024:-100.0% 2025:-100.0%
+"agressor nivel 24h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",4h,comprar,0,descoberta,-0.9078,-3.3788,-0.9069,0.0919,2020:-20.9% 2021:-40.0% 2022:-61.8% 2023:-49.2%
+"agressor nivel 24h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",4h,comprar,0,validacao,-0.7616,-4.7571,-0.7625,0.0918,2024:-53.0% 2025:-49.3%
+"agressor nivel 24h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",4h,comprar,1,descoberta,-0.9527,-4.0049,-0.9527,0.0919,2020:-25.5% 2021:-64.4% 2022:-67.3% 2023:-45.4%
+"agressor nivel 24h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",4h,comprar,1,validacao,-0.7700,-4.8736,-0.7698,0.0917,2024:-52.5% 2025:-51.5%
+"agressor nivel 24h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",4h,sempre,0,descoberta,-1.0000,-9.9303,-1.0000,0.9984,2020:-72.7% 2021:-99.8% 2022:-100.0% 2023:-100.0%
+"agressor nivel 24h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",4h,sempre,0,validacao,-1.0000,-12.1377,-1.0000,0.9991,2024:-100.0% 2025:-100.0%
+"agressor variacao 24h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",4h,comprar,0,descoberta,-0.8937,-4.0866,-0.8927,0.0903,2020:-23.8% 2021:-41.9% 2022:-55.9% 2023:-45.6%
+"agressor variacao 24h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",4h,comprar,0,validacao,-0.7036,-5.4766,-0.7042,0.0842,2024:-42.5% 2025:-48.4%
+"agressor variacao 24h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",4h,comprar,1,descoberta,-0.9039,-3.8059,-0.9039,0.0903,2020:-16.9% 2021:-57.5% 2022:-52.5% 2023:-42.6%
+"agressor variacao 24h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",4h,comprar,1,validacao,-0.7447,-5.4791,-0.7448,0.0841,2024:-46.1% 2025:-52.6%
+"agressor variacao 24h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",4h,sempre,0,descoberta,-1.0000,-9.9167,-1.0000,0.9977,2020:-72.7% 2021:-99.8% 2022:-100.0% 2023:-100.0%
+"agressor variacao 24h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",4h,sempre,0,validacao,-1.0000,-12.1377,-1.0000,0.9991,2024:-100.0% 2025:-100.0%
+"OIxpreco 24h | preco cai, OI sobe",4h,comprar,0,descoberta,-0.9964,-4.9168,-0.9964,0.2261,2020:-15.0% 2021:-80.9% 2022:-89.1% 2023:-79.4%
+"OIxpreco 24h | preco cai, OI sobe",4h,comprar,0,validacao,-0.9747,-7.0583,-0.9747,0.2148,2024:-82.3% 2025:-85.7%
+"OIxpreco 24h | preco cai, OI sobe",4h,comprar,1,descoberta,-0.9952,-4.9189,-0.9952,0.2256,2020:-9.5% 2021:-78.9% 2022:-88.4% 2023:-78.6%
+"OIxpreco 24h | preco cai, OI sobe",4h,comprar,1,validacao,-0.9807,-7.6174,-0.9807,0.2147,2024:-82.7% 2025:-88.8%
+"OIxpreco 24h | preco cai, OI sobe",4h,sempre,0,descoberta,-1.0000,-9.9190,-1.0000,0.9990,2020:-72.7% 2021:-99.8% 2022:-100.0% 2023:-100.0%
+"OIxpreco 24h | preco cai, OI sobe",4h,sempre,0,validacao,-1.0000,-12.1377,-1.0000,0.9991,2024:-100.0% 2025:-100.0%
+"agressor nivel 4h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",24h,comprar,0,descoberta,-0.0336,-0.0633,-0.1552,0.0678,2020:-1.3% 2021:+8.8% 2022:-11.6% 2023:+1.9%
+"agressor nivel 4h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",24h,comprar,0,validacao,-0.1090,-0.8111,-0.1620,0.0695,2024:-2.3% 2025:-8.8%
+"agressor nivel 4h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",24h,comprar,1,descoberta,-0.1218,-0.3757,-0.1802,0.0677,2020:-0.2% 2021:+2.2% 2022:-12.6% 2023:-1.5%
+"agressor nivel 4h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",24h,comprar,1,validacao,-0.1434,-1.0999,-0.1848,0.0694,2024:-4.2% 2025:-10.6%
+"agressor nivel 4h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",24h,sempre,0,descoberta,-0.9637,-1.0117,-0.9920,0.9984,2020:+71.8% 2021:-48.1% 2022:-93.2% 2023:-39.8%
+"agressor nivel 4h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",24h,sempre,0,validacao,-0.9140,-1.4926,-0.9279,0.9991,2024:-48.9% 2025:-83.2%
+"OIxpreco 24h | preco cai, OI cai",24h,comprar,0,descoberta,-0.3264,-0.2816,-0.5751,0.2592,2020:-4.9% 2021:+29.4% 2022:-46.3% 2023:+1.9%
+"OIxpreco 24h | preco cai, OI cai",24h,comprar,0,validacao,-0.3310,-0.6537,-0.4672,0.2798,2024:-2.0% 2025:-31.7%
+"OIxpreco 24h | preco cai, OI cai",24h,comprar,1,descoberta,-0.4122,-0.4253,-0.6278,0.2589,2020:-2.4% 2021:+21.1% 2022:-48.8% 2023:-2.9%
+"OIxpreco 24h | preco cai, OI cai",24h,comprar,1,validacao,-0.4365,-0.9995,-0.5384,0.2795,2024:-10.6% 2025:-37.0%
+"OIxpreco 24h | preco cai, OI cai",24h,sempre,0,descoberta,-0.9634,-1.0078,-0.9919,0.9987,2020:+72.4% 2021:-47.9% 2022:-93.2% 2023:-39.8%
+"OIxpreco 24h | preco cai, OI cai",24h,sempre,0,validacao,-0.9140,-1.4926,-0.9279,0.9991,2024:-48.9% 2025:-83.2%
+"OIxpreco 24h | preco cai, OI sobe",24h,comprar,0,descoberta,-0.4661,-0.6165,-0.5765,0.2260,2020:+17.2% 2021:-1.7% 2022:-42.6% 2023:-19.3%
+"OIxpreco 24h | preco cai, OI sobe",24h,comprar,0,validacao,-0.5090,-1.6020,-0.5119,0.2148,2024:-22.3% 2025:-36.8%
+"OIxpreco 24h | preco cai, OI sobe",24h,comprar,1,descoberta,-0.4910,-0.6753,-0.6012,0.2255,2020:+16.3% 2021:-0.1% 2022:-45.9% 2023:-19.0%
+"OIxpreco 24h | preco cai, OI sobe",24h,comprar,1,validacao,-0.5276,-1.7238,-0.5309,0.2147,2024:-21.0% 2025:-40.2%
+"OIxpreco 24h | preco cai, OI sobe",24h,sempre,0,descoberta,-0.9634,-1.0078,-0.9919,0.9987,2020:+72.4% 2021:-47.9% 2022:-93.2% 2023:-39.8%
+"OIxpreco 24h | preco cai, OI sobe",24h,sempre,0,validacao,-0.9140,-1.4926,-0.9279,0.9991,2024:-48.9% 2025:-83.2%
+"agressor nivel 24h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",24h,comprar,0,descoberta,-0.3893,-0.8667,-0.4066,0.0919,2020:-5.6% 2021:-14.7% 2022:-21.0% 2023:-4.1%
+"agressor nivel 24h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",24h,comprar,0,validacao,-0.2616,-1.2730,-0.3020,0.0918,2024:-14.5% 2025:-13.6%
+"agressor nivel 24h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",24h,comprar,1,descoberta,-0.4438,-1.0762,-0.4555,0.0919,2020:-7.6% 2021:-17.0% 2022:-23.4% 2023:-5.4%
+"agressor nivel 24h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",24h,comprar,1,validacao,-0.3252,-1.7373,-0.3524,0.0917,2024:-18.9% 2025:-16.8%
+"agressor nivel 24h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",24h,sempre,0,descoberta,-0.9636,-1.0108,-0.9920,0.9980,2020:+72.4% 2021:-48.2% 2022:-93.2% 2023:-39.8%
+"agressor nivel 24h | baixo (<=20%) E OIxpreco 24h | preco cai, OI cai",24h,sempre,0,validacao,-0.9140,-1.4926,-0.9279,0.9991,2024:-48.9% 2025:-83.2%
+"OIxpreco 24h | preco cai, OI cai E BTC acima da MM50",3d,comprar,0,descoberta,0.5480,0.8994,-0.2883,0.1393,2020:+20.3% 2021:+29.3% 2022:-20.4% 2023:+25.0%
+"OIxpreco 24h | preco cai, OI cai E BTC acima da MM50",3d,comprar,0,validacao,-0.0452,-0.0597,-0.2615,0.1633,2024:+2.1% 2025:-6.5%
+"OIxpreco 24h | preco cai, OI cai E BTC acima da MM50",3d,comprar,1,descoberta,0.5246,0.8587,-0.3010,0.1391,2020:+21.9% 2021:+27.8% 2022:-20.2% 2023:+22.7%
+"OIxpreco 24h | preco cai, OI cai E BTC acima da MM50",3d,comprar,1,validacao,-0.0545,-0.0900,-0.2679,0.1631,2024:+1.2% 2025:-6.5%
+"OIxpreco 24h | preco cai, OI cai E BTC acima da MM50",3d,sempre,0,descoberta,-0.2811,0.2261,-0.9187,0.9979,2020:+132.4% 2021:+13.1% 2022:-82.4% 2023:+55.6%
+"OIxpreco 24h | preco cai, OI cai E BTC acima da MM50",3d,sempre,0,validacao,-0.4227,-0.0735,-0.6628,0.9991,2024:+32.3% 2025:-56.4%
+"OIxpreco 24h | preco cai, OI cai E BTC acima da MM50",7d,comprar,0,descoberta,0.5309,0.9635,-0.2198,0.1386,2020:+24.7% 2021:+17.2% 2022:-15.4% 2023:+23.8%
+"OIxpreco 24h | preco cai, OI cai E BTC acima da MM50",7d,comprar,0,validacao,0.0953,0.3797,-0.1845,0.1645,2024:+11.9% 2025:-2.1%
+"OIxpreco 24h | preco cai, OI cai E BTC acima da MM50",7d,comprar,1,descoberta,0.5033,0.9220,-0.2240,0.1384,2020:+25.1% 2021:+16.1% 2022:-15.3% 2023:+22.2%
+"OIxpreco 24h | preco cai, OI cai E BTC acima da MM50",7d,comprar,1,validacao,0.0911,0.3676,-0.1833,0.1643,2024:+11.8% 2025:-2.4%
+"OIxpreco 24h | preco cai, OI cai E BTC acima da MM50",7d,sempre,0,descoberta,0.7280,0.5915,-0.8503,0.9962,2020:+158.4% 2021:+41.9% 2022:-76.9% 2023:+103.9%
+"OIxpreco 24h | preco cai, OI cai E BTC acima da MM50",7d,sempre,0,validacao,-0.0020,0.3351,-0.5541,0.9991,2024:+74.3% 2025:-42.7%
+"OIxpreco 24h | preco sobe, OI sobe",4h,filtro,0,descoberta,-1.0000,-8.5292,-1.0000,0.7131,2020:-56.4% 2021:-98.7% 2022:-99.9% 2023:-99.5%
+"OIxpreco 24h | preco sobe, OI sobe",4h,filtro,0,validacao,-1.0000,-10.5362,-1.0000,0.7215,2024:-99.6% 2025:-99.8%
+"OIxpreco 24h | preco sobe, OI sobe",4h,filtro,1,descoberta,-1.0000,-8.4174,-1.0000,0.7132,2020:-59.3% 2021:-98.3% 2022:-99.9% 2023:-99.5%
+"OIxpreco 24h | preco sobe, OI sobe",4h,filtro,1,validacao,-1.0000,-10.7830,-1.0000,0.7215,2024:-99.6% 2025:-99.9%
+"OIxpreco 24h | preco sobe, OI sobe",4h,sempre,0,descoberta,-1.0000,-9.9190,-1.0000,0.9990,2020:-72.7% 2021:-99.8% 2022:-100.0% 2023:-100.0%
+"OIxpreco 24h | preco sobe, OI sobe",4h,sempre,0,validacao,-1.0000,-12.1377,-1.0000,0.9991,2024:-100.0% 2025:-100.0%
+"diverg 24h | preco sobe, venda liquida",4h,filtro,0,descoberta,-1.0000,-7.1550,-1.0000,0.7716,2020:-99.1% 2021:-99.0% 2022:-100.0% 2023:-99.8%
+"diverg 24h | preco sobe, venda liquida",4h,filtro,0,validacao,-1.0000,-11.5557,-1.0000,0.7681,2024:-99.9% 2025:-99.9%
+"diverg 24h | preco sobe, venda liquida",4h,filtro,1,descoberta,-1.0000,-7.4789,-1.0000,0.7718,2020:-99.4% 2021:-99.0% 2022:-100.0% 2023:-99.8%
+"diverg 24h | preco sobe, venda liquida",4h,filtro,1,validacao,-1.0000,-11.8718,-1.0000,0.7681,2024:-99.9% 2025:-99.9%
+"diverg 24h | preco sobe, venda liquida",4h,sempre,0,descoberta,-1.0000,-8.3550,-1.0000,0.9976,2020:-99.9% 2021:-99.8% 2022:-100.0% 2023:-100.0%
+"diverg 24h | preco sobe, venda liquida",4h,sempre,0,validacao,-1.0000,-12.9435,-1.0000,1.0000,2024:-100.0% 2025:-100.0%
+"OIxpreco 24h | preco sobe, OI cai",4h,filtro,0,descoberta,-1.0000,-8.2983,-1.0000,0.7740,2020:-65.9% 2021:-98.7% 2022:-99.9% 2023:-99.8%
+"OIxpreco 24h | preco sobe, OI cai",4h,filtro,0,validacao,-1.0000,-10.7992,-1.0000,0.7735,2024:-99.8% 2025:-99.9%
+"OIxpreco 24h | preco sobe, OI cai",4h,filtro,1,descoberta,-1.0000,-8.3936,-1.0000,0.7740,2020:-60.7% 2021:-99.0% 2022:-99.9% 2023:-99.7%
+"OIxpreco 24h | preco sobe, OI cai",4h,filtro,1,validacao,-1.0000,-10.9230,-1.0000,0.7736,2024:-99.8% 2025:-99.9%
+"OIxpreco 24h | preco sobe, OI cai",4h,sempre,0,descoberta,-1.0000,-9.9190,-1.0000,0.9990,2020:-72.7% 2021:-99.8% 2022:-100.0% 2023:-100.0%
+"OIxpreco 24h | preco sobe, OI cai",4h,sempre,0,validacao,-1.0000,-12.1377,-1.0000,0.9991,2024:-100.0% 2025:-100.0%
+agressor variacao 24h | alto (>80%),4h,filtro,0,descoberta,-1.0000,-7.5555,-1.0000,0.8001,2020:-99.6% 2021:-98.7% 2022:-100.0% 2023:-99.8%
+agressor variacao 24h | alto (>80%),4h,filtro,0,validacao,-1.0000,-11.9401,-1.0000,0.7963,2024:-99.9% 2025:-100.0%
+agressor variacao 24h | alto (>80%),4h,filtro,1,descoberta,-1.0000,-7.6919,-1.0000,0.8002,2020:-99.7% 2021:-98.8% 2022:-100.0% 2023:-99.8%
+agressor variacao 24h | alto (>80%),4h,filtro,1,validacao,-1.0000,-11.8809,-1.0000,0.7964,2024:-99.9% 2025:-100.0%
+agressor variacao 24h | alto (>80%),4h,sempre,0,descoberta,-1.0000,-8.3433,-1.0000,0.9965,2020:-99.9% 2021:-99.7% 2022:-100.0% 2023:-100.0%
+agressor variacao 24h | alto (>80%),4h,sempre,0,validacao,-1.0000,-12.9435,-1.0000,1.0000,2024:-100.0% 2025:-100.0%
+"OIxpreco 24h | preco sobe, OI sobe",24h,filtro,0,descoberta,-0.8818,-0.8426,-0.9562,0.7128,2020:+16.4% 2021:-4.1% 2022:-86.6% 2023:-20.9%
+"OIxpreco 24h | preco sobe, OI sobe",24h,filtro,0,validacao,-0.8283,-1.4189,-0.8585,0.7215,2024:-37.6% 2025:-72.5%
+"OIxpreco 24h | preco sobe, OI sobe",24h,filtro,1,descoberta,-0.8788,-0.8255,-0.9550,0.7130,2020:+15.0% 2021:-0.6% 2022:-86.2% 2023:-23.4%
+"OIxpreco 24h | preco sobe, OI sobe",24h,filtro,1,validacao,-0.8391,-1.4828,-0.8687,0.7215,2024:-38.1% 2025:-74.0%
+"OIxpreco 24h | preco sobe, OI sobe",24h,sempre,0,descoberta,-0.9634,-1.0078,-0.9919,0.9987,2020:+72.4% 2021:-47.9% 2022:-93.2% 2023:-39.8%
+"OIxpreco 24h | preco sobe, OI sobe",24h,sempre,0,validacao,-0.9140,-1.4926,-0.9279,0.9991,2024:-48.9% 2025:-83.2%
+"OIxpreco 24h | preco sobe, OI sobe E BTC abaixo da MM50",24h,filtro,0,descoberta,-0.8897,-0.6858,-0.9771,0.8817,2020:+83.0% 2021:-19.7% 2022:-88.9% 2023:-32.6%
+"OIxpreco 24h | preco sobe, OI sobe E BTC abaixo da MM50",24h,filtro,0,validacao,-0.8704,-1.3578,-0.8924,0.8989,2024:-43.2% 2025:-77.2%
+"OIxpreco 24h | preco sobe, OI sobe E BTC abaixo da MM50",24h,filtro,1,descoberta,-0.8918,-0.6914,-0.9770,0.8818,2020:+79.1% 2021:-19.2% 2022:-88.9% 2023:-32.5%
+"OIxpreco 24h | preco sobe, OI sobe E BTC abaixo da MM50",24h,filtro,1,validacao,-0.8788,-1.4123,-0.8996,0.8989,2024:-44.1% 2025:-78.3%
+"OIxpreco 24h | preco sobe, OI sobe E BTC abaixo da MM50",24h,sempre,0,descoberta,-0.9634,-1.0078,-0.9919,0.9987,2020:+72.4% 2021:-47.9% 2022:-93.2% 2023:-39.8%
+"OIxpreco 24h | preco sobe, OI sobe E BTC abaixo da MM50",24h,sempre,0,validacao,-0.9140,-1.4926,-0.9279,0.9991,2024:-48.9% 2025:-83.2%
+"diverg 24h | preco sobe, venda liquida",24h,filtro,0,descoberta,-0.8564,-0.2699,-0.9747,0.7717,2020:-17.6% 2021:+152.8% 2022:-87.9% 2023:-42.9%
+"diverg 24h | preco sobe, venda liquida",24h,filtro,0,validacao,-0.8750,-1.5788,-0.9050,0.7680,2024:-44.6% 2025:-77.5%
+"diverg 24h | preco sobe, venda liquida",24h,filtro,1,descoberta,-0.8794,-0.3420,-0.9767,0.7719,2020:-22.7% 2021:+146.9% 2022:-88.7% 2023:-43.9%
+"diverg 24h | preco sobe, venda liquida",24h,filtro,1,validacao,-0.8904,-1.7039,-0.9150,0.7680,2024:-46.9% 2025:-79.4%
+"diverg 24h | preco sobe, venda liquida",24h,sempre,0,descoberta,-0.9563,-0.4306,-0.9931,0.9976,2020:-35.7% 2021:+118.4% 2022:-93.4% 2023:-52.8%
+"diverg 24h | preco sobe, venda liquida",24h,sempre,0,validacao,-0.9471,-1.7440,-0.9596,1.0000,2024:-56.1% 2025:-88.0%
+"OIxpreco 24h | preco sobe, OI cai",24h,filtro,0,descoberta,-0.8952,-0.8053,-0.9671,0.7737,2020:+65.1% 2021:-30.6% 2022:-85.3% 2023:-37.8%
+"OIxpreco 24h | preco sobe, OI cai",24h,filtro,0,validacao,-0.8401,-1.3888,-0.8658,0.7735,2024:-38.5% 2025:-74.0%
+"OIxpreco 24h | preco sobe, OI cai",24h,filtro,1,descoberta,-0.9132,-0.8988,-0.9730,0.7737,2020:+69.6% 2021:-35.1% 2022:-87.2% 2023:-38.4%
+"OIxpreco 24h | preco sobe, OI cai",24h,filtro,1,validacao,-0.8618,-1.5358,-0.8823,0.7736,2024:-42.4% 2025:-76.0%
+"OIxpreco 24h | preco sobe, OI cai",24h,sempre,0,descoberta,-0.9634,-1.0078,-0.9919,0.9987,2020:+72.4% 2021:-47.9% 2022:-93.2% 2023:-39.8%
+"OIxpreco 24h | preco sobe, OI cai",24h,sempre,0,validacao,-0.9140,-1.4926,-0.9279,0.9991,2024:-48.9% 2025:-83.2%
+"OIxpreco 24h | preco sobe, OI sobe E BTC abaixo da MM50",3d,filtro,0,descoberta,0.1900,0.4078,-0.8643,0.8809,2020:+132.4% 2021:+42.6% 2022:-78.4% 2023:+65.8%
+"OIxpreco 24h | preco sobe, OI sobe E BTC abaixo da MM50",3d,filtro,0,validacao,-0.3402,-0.0311,-0.6153,0.8991,2024:+32.1% 2025:-50.0%
+"OIxpreco 24h | preco sobe, OI sobe E BTC abaixo da MM50",3d,filtro,1,descoberta,0.1468,0.3910,-0.8683,0.8810,2020:+130.8% 2021:+39.1% 2022:-78.5% 2023:+66.4%
+"OIxpreco 24h | preco sobe, OI sobe E BTC abaixo da MM50",3d,filtro,1,validacao,-0.3515,-0.0443,-0.6201,0.8991,2024:+31.5% 2025:-50.7%
+"OIxpreco 24h | preco sobe, OI sobe E BTC abaixo da MM50",3d,sempre,0,descoberta,-0.2811,0.2261,-0.9187,0.9979,2020:+132.4% 2021:+13.1% 2022:-82.4% 2023:+55.6%
+"OIxpreco 24h | preco sobe, OI sobe E BTC abaixo da MM50",3d,sempre,0,validacao,-0.4227,-0.0735,-0.6628,0.9991,2024:+32.3% 2025:-56.4%
+"diverg 24h | preco sobe, venda liquida E BTC abaixo da MM50",3d,filtro,0,descoberta,2.7674,0.8325,-0.8657,0.9016,2020:+74.4% 2021:+593.0% 2022:-77.5% 2023:+38.6%
+"diverg 24h | preco sobe, venda liquida E BTC abaixo da MM50",3d,filtro,0,validacao,-0.5067,-0.2283,-0.7081,0.8996,2024:+20.5% 2025:-59.1%
+"diverg 24h | preco sobe, venda liquida E BTC abaixo da MM50",3d,filtro,1,descoberta,2.5993,0.8179,-0.8690,0.9016,2020:+70.8% 2021:+583.3% 2022:-77.9% 2023:+39.6%
+"diverg 24h | preco sobe, venda liquida E BTC abaixo da MM50",3d,filtro,1,validacao,-0.5112,-0.2344,-0.7124,0.8997,2024:+21.1% 2025:-59.7%
+"diverg 24h | preco sobe, venda liquida E BTC abaixo da MM50",3d,sempre,0,descoberta,0.8312,0.6390,-0.9281,0.9976,2020:+52.1% 2021:+451.5% 2022:-83.0% 2023:+28.6%
+"diverg 24h | preco sobe, venda liquida E BTC abaixo da MM50",3d,sempre,0,validacao,-0.5699,-0.2504,-0.7554,1.0000,2024:+24.0% 2025:-65.3%
+agressor nivel 24h | muito alto (>95%) E BTC abaixo da MM50,7d,filtro,0,descoberta,5.6154,1.0085,-0.8342,0.9733,2020:+103.8% 2021:+671.2% 2022:-75.9% 2023:+74.4%
+agressor nivel 24h | muito alto (>95%) E BTC abaixo da MM50,7d,filtro,0,validacao,-0.1932,0.1904,-0.6557,0.9762,2024:+66.0% 2025:-51.4%
+agressor nivel 24h | muito alto (>95%) E BTC abaixo da MM50,7d,filtro,1,descoberta,5.6437,1.0095,-0.8342,0.9733,2020:+104.2% 2021:+672.2% 2022:-75.8% 2023:+74.4%
+agressor nivel 24h | muito alto (>95%) E BTC abaixo da MM50,7d,filtro,1,validacao,-0.1926,0.1909,-0.6556,0.9763,2024:+66.1% 2025:-51.4%
+agressor nivel 24h | muito alto (>95%) E BTC abaixo da MM50,7d,sempre,0,descoberta,4.6578,0.9630,-0.8563,0.9977,2020:+102.6% 2021:+627.5% 2022:-77.8% 2023:+72.7%
+agressor nivel 24h | muito alto (>95%) E BTC abaixo da MM50,7d,sempre,0,validacao,-0.2173,0.1772,-0.6659,1.0000,2024:+66.6% 2025:-53.0%
+"diverg 24h | preco sobe, venda liquida E BTC abaixo da MM50",7d,filtro,0,descoberta,8.2783,1.1199,-0.7864,0.9013,2020:+117.9% 2021:+717.6% 2022:-70.9% 2023:+79.2%
+"diverg 24h | preco sobe, venda liquida E BTC abaixo da MM50",7d,filtro,0,validacao,-0.1297,0.2149,-0.6161,0.9004,2024:+61.7% 2025:-46.2%
+"diverg 24h | preco sobe, venda liquida E BTC abaixo da MM50",7d,filtro,1,descoberta,8.1522,1.1154,-0.7884,0.9013,2020:+116.1% 2021:+717.7% 2022:-71.1% 2023:+79.0%
+"diverg 24h | preco sobe, venda liquida E BTC abaixo da MM50",7d,filtro,1,validacao,-0.1331,0.2120,-0.6183,0.9005,2024:+62.0% 2025:-46.5%
+"diverg 24h | preco sobe, venda liquida E BTC abaixo da MM50",7d,sempre,0,descoberta,4.6110,0.9606,-0.8572,0.9976,2020:+102.3% 2021:+624.9% 2022:-77.8% 2023:+72.1%
+"diverg 24h | preco sobe, venda liquida E BTC abaixo da MM50",7d,sempre,0,validacao,-0.2173,0.1772,-0.6659,1.0000,2024:+66.6% 2025:-53.0%
+LS posicoes grandes | muito alto (>95%) E BTC abaixo da MM50,3d,filtro,0,descoberta,1.4508,0.7819,-0.7223,0.6721,2020:+132.7% 2021:+13.3% 2022:-18.6% 2023:+14.2%
+LS posicoes grandes | muito alto (>95%) E BTC abaixo da MM50,3d,filtro,0,validacao,-0.3934,-0.0430,-0.6571,0.9889,2024:+36.9% 2025:-55.7%
+LS posicoes grandes | muito alto (>95%) E BTC abaixo da MM50,3d,filtro,1,descoberta,1.4585,0.7838,-0.7214,0.6721,2020:+132.7% 2021:+12.8% 2022:-18.2% 2023:+14.5%
+LS posicoes grandes | muito alto (>95%) E BTC abaixo da MM50,3d,filtro,1,validacao,-0.3950,-0.0449,-0.6570,0.9889,2024:+36.4% 2025:-55.7%
+LS posicoes grandes | muito alto (>95%) E BTC abaixo da MM50,3d,sempre,0,descoberta,1.2582,0.7337,-0.7451,0.6820,2020:+132.7% 2021:+12.5% 2022:-21.2% 2023:+9.5%
+LS posicoes grandes | muito alto (>95%) E BTC abaixo da MM50,3d,sempre,0,validacao,-0.4224,-0.0730,-0.6628,0.9995,2024:+32.4% 2025:-56.4%
+agressor nivel 4h | alto (>80%) E BTC abaixo da MM50,3d,filtro,0,descoberta,2.6110,0.8228,-0.8713,0.9050,2020:+58.9% 2021:+651.0% 2022:-78.5% 2023:+40.9%
+agressor nivel 4h | alto (>80%) E BTC abaixo da MM50,3d,filtro,0,validacao,-0.5105,-0.2226,-0.7243,0.9098,2024:+24.7% 2025:-60.7%
+agressor nivel 4h | alto (>80%) E BTC abaixo da MM50,3d,filtro,1,descoberta,2.6315,0.8245,-0.8709,0.9051,2020:+58.7% 2021:+657.7% 2022:-78.6% 2023:+41.2%
+agressor nivel 4h | alto (>80%) E BTC abaixo da MM50,3d,filtro,1,validacao,-0.5055,-0.2153,-0.7234,0.9099,2024:+25.4% 2025:-60.6%
+agressor nivel 4h | alto (>80%) E BTC abaixo da MM50,3d,sempre,0,descoberta,0.9963,0.6627,-0.9237,0.9986,2020:+56.2% 2021:+472.7% 2022:-83.0% 2023:+31.5%
+agressor nivel 4h | alto (>80%) E BTC abaixo da MM50,3d,sempre,0,validacao,-0.5699,-0.2504,-0.7554,1.0000,2024:+24.0% 2025:-65.3%
+LS posicoes grandes | muito alto (>95%) E BTC abaixo da MM50,7d,filtro,0,descoberta,2.8574,1.0393,-0.6219,0.6704,2020:+133.8% 2021:+39.2% 2022:-18.4% 2023:+45.3%
+LS posicoes grandes | muito alto (>95%) E BTC abaixo da MM50,7d,filtro,0,validacao,0.0159,0.3457,-0.5518,0.9889,2024:+76.6% 2025:-42.5%
+LS posicoes grandes | muito alto (>95%) E BTC abaixo da MM50,7d,filtro,1,descoberta,2.8707,1.0412,-0.6206,0.6704,2020:+133.8% 2021:+39.6% 2022:-18.5% 2023:+45.6%
+LS posicoes grandes | muito alto (>95%) E BTC abaixo da MM50,7d,filtro,1,validacao,0.0137,0.3441,-0.5522,0.9889,2024:+76.3% 2025:-42.5%
+LS posicoes grandes | muito alto (>95%) E BTC abaixo da MM50,7d,sempre,0,descoberta,2.5277,0.9832,-0.6553,0.6802,2020:+133.8% 2021:+38.0% 2022:-21.4% 2023:+39.1%
+LS posicoes grandes | muito alto (>95%) E BTC abaixo da MM50,7d,sempre,0,validacao,-0.0023,0.3350,-0.5541,0.9995,2024:+74.2% 2025:-42.7%
+agressor nivel 4h | alto (>80%) E BTC abaixo da MM50,7d,filtro,0,descoberta,8.6418,1.1342,-0.7874,0.9047,2020:+105.7% 2021:+802.0% 2022:-71.0% 2023:+79.2%
+agressor nivel 4h | alto (>80%) E BTC abaixo da MM50,7d,filtro,0,validacao,-0.1584,0.1948,-0.6319,0.9106,2024:+62.9% 2025:-48.3%
+agressor nivel 4h | alto (>80%) E BTC abaixo da MM50,7d,filtro,1,descoberta,8.7159,1.1365,-0.7876,0.9047,2020:+106.7% 2021:+805.9% 2022:-71.0% 2023:+78.8%
+agressor nivel 4h | alto (>80%) E BTC abaixo da MM50,7d,filtro,1,validacao,-0.1534,0.1993,-0.6296,0.9106,2024:+62.9% 2025:-48.0%
+agressor nivel 4h | alto (>80%) E BTC abaixo da MM50,7d,sempre,0,descoberta,4.6453,0.9623,-0.8537,0.9986,2020:+98.6% 2021:+639.1% 2022:-77.8% 2023:+73.0%
+agressor nivel 4h | alto (>80%) E BTC abaixo da MM50,7d,sempre,0,validacao,-0.2173,0.1772,-0.6659,1.0000,2024:+66.6% 2025:-53.0%
+"OIxpreco 24h | preco cai, OI cai E agressor futuros 24h | baixo (<=20%)",24h,comprar,0,descoberta,0.3265,0.7127,-0.1672,0.0719,2020:-0.6% 2021:+18.6% 2022:-7.5% 2023:+21.7%
+"OIxpreco 24h | preco cai, OI cai E agressor futuros 24h | baixo (<=20%)",24h,comprar,0,validacao,0.1531,0.5912,-0.0838,0.0795,2024:+14.3% 2025:+0.9%
+"OIxpreco 24h | preco cai, OI cai E agressor futuros 24h | baixo (<=20%)",24h,comprar,1,descoberta,0.2441,0.5695,-0.1905,0.0719,2020:+2.6% 2021:+14.6% 2022:-8.7% 2023:+15.9%
+"OIxpreco 24h | preco cai, OI cai E agressor futuros 24h | baixo (<=20%)",24h,comprar,1,validacao,0.0393,0.2115,-0.1026,0.0794,2024:+8.1% 2025:-3.8%
+"OIxpreco 24h | preco cai, OI cai E agressor futuros 24h | baixo (<=20%)",24h,sempre,0,descoberta,-0.8055,-0.4839,-0.9631,0.8657,2020:+100.5% 2021:-46.5% 2022:-69.9% 2023:-39.8%
+"OIxpreco 24h | preco cai, OI cai E agressor futuros 24h | baixo (<=20%)",24h,sempre,0,validacao,-0.9144,-1.4956,-0.9279,0.9982,2024:-49.1% 2025:-83.2%
+agressor nivel 4h | baixo (<=20%) E LS contas geral | muito baixo (<=5%),24h,comprar,0,descoberta,0.1304,1.1638,-0.0381,0.0096,2020:+1.5% 2021:+6.7% 2022:+2.2% 2023:+2.0%
+agressor nivel 4h | baixo (<=20%) E LS contas geral | muito baixo (<=5%),24h,comprar,0,validacao,0.0224,0.6181,-0.0197,0.0121,2024:+1.7% 2025:+0.5%
+agressor nivel 4h | baixo (<=20%) E LS contas geral | muito baixo (<=5%),24h,comprar,1,descoberta,0.0780,0.8588,-0.0254,0.0096,2020:+1.9% 2021:+2.3% 2022:+1.6% 2023:+1.8%
+agressor nivel 4h | baixo (<=20%) E LS contas geral | muito baixo (<=5%),24h,comprar,1,validacao,0.0195,0.4912,-0.0181,0.0121,2024:+1.5% 2025:+0.5%
+agressor nivel 4h | baixo (<=20%) E LS contas geral | muito baixo (<=5%),24h,sempre,0,descoberta,-0.9594,-1.0097,-0.9922,0.9977,2020:+98.5% 2021:-46.4% 2022:-93.7% 2023:-39.8%
+agressor nivel 4h | baixo (<=20%) E LS contas geral | muito baixo (<=5%),24h,sempre,0,validacao,-0.9137,-1.4896,-0.9279,0.9995,2024:-48.7% 2025:-83.2%
+"OIxpreco 24h | preco cai, OI cai E LS contas geral | muito baixo (<=5%)",24h,comprar,0,descoberta,0.1170,1.0878,-0.0259,0.0093,2021:+8.0% 2022:+2.1% 2023:+1.3%
+"OIxpreco 24h | preco cai, OI cai E LS contas geral | muito baixo (<=5%)",24h,comprar,0,validacao,0.0345,0.7209,-0.0155,0.0095,2024:+2.3% 2025:+1.2%
+"OIxpreco 24h | preco cai, OI cai E LS contas geral | muito baixo (<=5%)",24h,comprar,1,descoberta,0.0452,0.4379,-0.0350,0.0093,2021:+1.6% 2022:+1.2% 2023:+1.6%
+"OIxpreco 24h | preco cai, OI cai E LS contas geral | muito baixo (<=5%)",24h,comprar,1,validacao,0.0141,0.3044,-0.0182,0.0095,2024:+0.6% 2025:+0.8%
+"OIxpreco 24h | preco cai, OI cai E LS contas geral | muito baixo (<=5%)",24h,sempre,0,descoberta,-0.9590,-1.0057,-0.9922,0.9979,2020:+99.2% 2021:-46.1% 2022:-93.7% 2023:-39.8%
+"OIxpreco 24h | preco cai, OI cai E LS contas geral | muito baixo (<=5%)",24h,sempre,0,validacao,-0.9140,-1.4926,-0.9279,0.9991,2024:-48.9% 2025:-83.2%
+OI variacao 3d | muito baixo (<=5%) E agressor futuros 24h | baixo (<=20%),24h,comprar,0,descoberta,0.2151,0.6953,-0.1112,0.0185,2020:+4.1% 2021:+13.8% 2022:-3.3% 2023:+6.1%
+OI variacao 3d | muito baixo (<=5%) E agressor futuros 24h | baixo (<=20%),24h,comprar,0,validacao,0.1014,0.5943,-0.0719,0.0238,2024:+6.3% 2025:+3.6%
+OI variacao 3d | muito baixo (<=5%) E agressor futuros 24h | baixo (<=20%),24h,comprar,1,descoberta,0.2194,0.7153,-0.1030,0.0186,2020:+4.6% 2021:+12.3% 2022:-1.8% 2023:+5.8%
+OI variacao 3d | muito baixo (<=5%) E agressor futuros 24h | baixo (<=20%),24h,comprar,1,validacao,0.0902,0.5502,-0.0693,0.0239,2024:+6.9% 2025:+2.0%
+OI variacao 3d | muito baixo (<=5%) E agressor futuros 24h | baixo (<=20%),24h,sempre,0,descoberta,-0.8060,-0.4862,-0.9627,0.8659,2020:+98.0% 2021:-46.5% 2022:-69.6% 2023:-39.8%
+OI variacao 3d | muito baixo (<=5%) E agressor futuros 24h | baixo (<=20%),24h,sempre,0,validacao,-0.9135,-1.4884,-0.9279,0.9982,2024:-48.6% 2025:-83.2%
+OIxpreco 24h | capitulacao (preco<=10% e OI<=10%),24h,comprar,0,descoberta,0.1303,0.4535,-0.1546,0.0289,2020:+3.5% 2021:+16.2% 2022:-8.8% 2023:+3.1%
+OIxpreco 24h | capitulacao (preco<=10% e OI<=10%),24h,comprar,0,validacao,0.1277,0.6549,-0.0875,0.0286,2024:+7.2% 2025:+5.2%
+OIxpreco 24h | capitulacao (preco<=10% e OI<=10%),24h,comprar,1,descoberta,0.0990,0.3573,-0.1637,0.0289,2020:+3.9% 2021:+15.7% 2022:-8.6% 2023:+0.0%
+OIxpreco 24h | capitulacao (preco<=10% e OI<=10%),24h,comprar,1,validacao,0.0901,0.5094,-0.0742,0.0286,2024:+7.0% 2025:+1.8%
+OIxpreco 24h | capitulacao (preco<=10% e OI<=10%),24h,sempre,0,descoberta,-0.9587,-1.0025,-0.9922,0.9988,2020:+100.6% 2021:-47.1% 2022:-93.5% 2023:-39.8%
+OIxpreco 24h | capitulacao (preco<=10% e OI<=10%),24h,sempre,0,validacao,-0.9140,-1.4926,-0.9279,0.9991,2024:-48.9% 2025:-83.2%
